@@ -1,0 +1,36 @@
+import type { Form, ResponseRecord } from "./types";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Can't reach the API. Make sure the FastAPI server is running.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+  return data as T;
+}
+
+export const api = {
+  listForms: () => request<Form[]>("/forms"),
+  getForm: (id: string) => request<Form>(`/forms/${id}`),
+  createForm: (name = "Untitled form") => request<Form>("/forms", { method: "POST", body: JSON.stringify({ name }) }),
+  renameForm: (id: string, name: string) => request<Form>(`/forms/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  saveQuestions: (id: string, questions: Form["questions"]) => request<Form>(`/forms/${id}/questions`, { method: "PUT", body: JSON.stringify({ questions }) }),
+  duplicateForm: (id: string) => request<Form>(`/forms/${id}/duplicate`, { method: "POST" }),
+  deleteForm: (id: string) => request<{ deleted: boolean }>(`/forms/${id}`, { method: "DELETE" }),
+  publishForm: (id: string) => request<Form>(`/forms/${id}/publish`, { method: "POST" }),
+  unpublishForm: (id: string) => request<Form>(`/forms/${id}/unpublish`, { method: "POST" }),
+  publicForm: (slug: string) => request<Pick<Form, "id" | "name" | "slug" | "questions">>(`/public/${slug}`),
+  submitResponse: (slug: string, answers: Record<string, unknown>) => request<{ id: string; submittedAt: string }>(`/public/${slug}/responses`, { method: "POST", body: JSON.stringify({ answers }) }),
+  responses: (id: string) => request<ResponseRecord[]>(`/forms/${id}/responses`),
+  stats: (id: string) => request<{ responseCount: number; questions: { questionId: string; title: string; type: string; count: number; counts: Record<string, number>; values: unknown[] }[] }>(`/forms/${id}/stats`),
+  response: (id: string) => request<{ id: string; submittedAt: string; answers: { questionId: string; question: string; type: string; value: unknown }[] }>(`/responses/${id}`),
+};
