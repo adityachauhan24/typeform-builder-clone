@@ -6,6 +6,7 @@ import "./builder-features.css";
 import "./respondent.css";
 import "./results.css";
 import "./modal.css";
+import "./management-dialog.css";
 import "./preview.css";
 import "./ai.css";
 import "./brand-pages.css";

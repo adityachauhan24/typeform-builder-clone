@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import type { Form } from "@/lib/types";
 import { Icon } from "./icon";
+import { Toast } from "./toast";
 
 type Creator = { id: string; name: string; email: string };
 
@@ -18,6 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [notice, setNotice] = useState("");
   const active = pathname.startsWith("/forms") || pathname.startsWith("/workspace") ? "forms" : "home";
   const responseCount = forms.reduce((total, form) => total + form.responseCount, 0);
 
@@ -50,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   function placeholder(label: string) {
-    window.alert(`${label} is coming soon.`);
+    setNotice(`${label} is coming soon.`);
   }
 
   if (!ready || !creator) return <div className="app-auth-loading"><span className="loader-orb"/><span>Opening your workspace…</span></div>;
@@ -85,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="profile-menu-section"><b>ACCOUNT</b><button onClick={() => placeholder("Account settings")}>Account settings</button></div>
           <div className="profile-menu-section"><b>RESOURCES</b>{["Support", "Help center", "Community", "Apps & Integrations", "What’s New"].map(label => <button key={label} onClick={() => placeholder(label)}>{label}</button>)}</div>
           <button className="profile-menu-link" onClick={() => placeholder("Refer friends")}>Refer friends, get rewards</button>
-          <button className="profile-menu-link" onClick={() => window.location.assign("/")}>Homepage</button>
+          <Link className="profile-menu-link" href="/">Homepage</Link>
           <button className="profile-menu-logout" onClick={signOut}>Log out</button>
         </div>
       </>}
@@ -115,5 +117,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
       <main className="app-main">{children}</main>
     </div>
+    {notice && <Toast message={notice} onClose={() => setNotice("")}/>}
   </div>;
 }

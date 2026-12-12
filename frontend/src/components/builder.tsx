@@ -93,22 +93,25 @@ export function Builder({ formId }: { formId: string }) {
   }
 
   function deleteQuestion(id: string) {
-    if (questions.length === 1 && !window.confirm("Delete the last question? You can add another whenever you like.")) return;
     const next = questions.filter(question => question.id !== id).map((question, position) => ({ ...question, position }));
     setQuestions(next);
     setSelectedId(next[0]?.id || "");
-    notify("Question deleted");
+    notify(next.length ? "Question deleted" : "Question deleted. Add one before publishing.");
+  }
+
+  function reorderQuestion(questionId: string, to: number) {
+    const from = questions.findIndex(question => question.id === questionId);
+    if (from < 0 || to < 0) return;
+    const next = [...questions];
+    const [moving] = next.splice(from, 1);
+    next.splice(Math.min(to, next.length), 0, moving);
+    setQuestions(next.map((question, position) => ({ ...question, position })));
   }
 
   function moveQuestion(targetId: string) {
     if (!draggedId || draggedId === targetId) return;
-    const from = questions.findIndex(question => question.id === draggedId);
     const to = questions.findIndex(question => question.id === targetId);
-    if (from < 0 || to < 0) return;
-    const next = [...questions];
-    const [moving] = next.splice(from, 1);
-    next.splice(to, 0, moving);
-    setQuestions(next.map((question, position) => ({ ...question, position })));
+    reorderQuestion(draggedId, to);
     setDraggedId("");
   }
 
@@ -141,22 +144,24 @@ export function Builder({ formId }: { formId: string }) {
 
   async function copyLink() {
     if (!form?.slug) return;
-    await navigator.clipboard.writeText(`${window.location.origin}/share/${form.slug}`);
-    setJustCopied(true);
-    window.setTimeout(() => setJustCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/share/${form.slug}`);
+      setJustCopied(true);
+      window.setTimeout(() => setJustCopied(false), 1800);
+    } catch { notify("Clipboard access was blocked. You can select and copy the link above."); }
   }
 
   if (loading) return <AppShell><div className="builder-loading"><span className="loader-orb"/><p>Opening your form…</p></div></AppShell>;
   if (!form) return <AppShell><div className="builder-loading"><Icon name="forms" size={30}/><p>Couldn&apos;t open this form.</p><Link href="/workspace" className="button button-secondary">Back to forms</Link></div></AppShell>;
 
   return <AppShell>
-    <div className="builder-page page-enter">
+    <div className={`builder-page ${showPreview || showTypes || showPublish ? "" : "page-enter"}`}>
       <div className="builder-topbar"><Link className="back-link" href="/workspace"><Icon name="back" size={17}/> <span>My forms</span></Link><span className="topbar-slash">/</span><input className="builder-name-input" defaultValue={form.name} key={form.name} aria-label="Form name" onBlur={e => rename(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/><span className="save-indicator"><i className={saveState}/>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Save failed" : "Saved"}</span><div className="topbar-actions"><Link className="button button-quiet topbar-results" href={`/forms/${form.id}/results`}><Icon name="chart" size={16}/> Results <span className="result-count">{form.responseCount}</span></Link><button className="button button-secondary" onClick={() => setShowPreview(true)}><Icon name="eye" size={16}/> Preview</button><button className="button button-primary" onClick={publish}>{form.status === "published" ? "Unpublish" : "Publish"}<Icon name={form.status === "published" ? "close" : "arrow"} size={15}/></button></div></div>
       <div className="builder-tabs"><button className={`builder-tab ${builderTab === "content" ? "active" : ""}`} onClick={() => setBuilderTab("content")}><Icon name="forms" size={15}/> Content</button><button className={`builder-tab ${builderTab === "workflow" ? "active" : ""}`} onClick={() => setBuilderTab("workflow")}><Icon name="automation" size={15}/> Workflow</button><button className={`builder-tab ${builderTab === "connect" ? "active" : ""}`} onClick={() => setBuilderTab("connect")}><Icon name="template" size={15}/> Connect</button><button className={`builder-tab ${builderTab === "share" ? "active" : ""}`} onClick={() => setBuilderTab("share")}><Icon name="link" size={15}/> Share</button><Link className="builder-tab" href={`/forms/${form.id}/results`}><Icon name="chart" size={15}/> Results {form.responseCount > 0 && <span className="tab-count">{form.responseCount}</span>}</Link><div className="builder-tabs-spacer"/><button className="tab-quiet" onClick={() => notify("Your form settings are ready to customize.")}><Icon name="settings" size={16}/> Settings</button><button className="icon-button" aria-label="More settings" onClick={() => notify("More form settings coming soon")}><Icon name="more"/></button></div>
 
       {builderTab === "content" && <div className="builder-workspace">
         <aside className="builder-outline"><div className="outline-head"><div><small>YOUR FORM</small><b>{form.name}</b></div><button className="icon-button small" onClick={() => setShowTypes(!showTypes)} aria-label="Add question"><Icon name="plus" size={17}/></button></div><div className="outline-label">QUESTIONS <span>{questions.length}</span></div><div className="question-list">
-          {questions.map((question, index) => <div key={question.id} className={`outline-question ${selected?.id === question.id ? "selected" : ""} ${draggedId === question.id ? "dragging" : ""}`} draggable onDragStart={() => setDraggedId(question.id)} onDragOver={e => e.preventDefault()} onDrop={() => moveQuestion(question.id)} onClick={() => setSelectedId(question.id)}><button className="drag-handle" title="Drag to reorder"><Icon name="drag" size={15}/></button><span className="outline-number">{String(index + 1).padStart(2, "0")}</span><span className="outline-type-icon">{QUESTION_ICONS[question.type]}</span><span className="outline-question-title">{question.title || "Untitled question"}</span><span className={`outline-required ${question.required ? "on" : ""}`}>*</span></div>)}
+          {questions.map((question, index) => <div key={question.id} className={`outline-question ${selected?.id === question.id ? "selected" : ""} ${draggedId === question.id ? "dragging" : ""}`} draggable onDragStart={() => setDraggedId(question.id)} onDragOver={e => e.preventDefault()} onDrop={() => moveQuestion(question.id)} onClick={() => setSelectedId(question.id)}><button className="drag-handle" title="Drag to reorder. Press Alt plus an arrow key to move." aria-label="Reorder question" onKeyDown={event => { if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return; event.preventDefault(); event.stopPropagation(); reorderQuestion(question.id, index + (event.key === "ArrowUp" ? -1 : 1)); }}><Icon name="drag" size={15}/></button><span className="outline-number">{String(index + 1).padStart(2, "0")}</span><span className="outline-type-icon">{QUESTION_ICONS[question.type]}</span><span className="outline-question-title">{question.title || "Untitled question"}</span><span className={`outline-required ${question.required ? "on" : ""}`}>*</span></div>)}
         </div><button className="outline-add" onClick={() => setShowTypes(true)}><Icon name="plus" size={16}/> Add question</button><div className="outline-end"><span className="end-icon">✦</span><div><b>End screen</b><small>Thank you message</small></div><button className="icon-button small" onClick={() => notify("Thank-you screen settings are coming soon")}><Icon name="chevron" size={15}/></button></div></aside>
 
         <section className="builder-canvas"><div className="canvas-toolbar"><div><span className="canvas-mode-dot"/>Form editor</div><div className="canvas-zoom"><button onClick={() => notify("Zoom controls coming soon")}>−</button><span>100%</span><button onClick={() => notify("Zoom controls coming soon")}>+</button></div></div><div className="canvas-scroll"><div className="form-canvas">
@@ -186,7 +191,6 @@ export function Builder({ formId }: { formId: string }) {
 
       {showTypes && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowTypes(false); }}><div className="modal-card type-picker"><div className="type-picker-head"><div><div className="eyebrow">ADD TO YOUR FORM</div><h2>Choose a question type</h2><p>Start with the kind of answer you want.</p></div><button className="icon-button" onClick={() => setShowTypes(false)}><Icon name="close"/></button></div><div className="type-grid">{questionTypes.map(type => <button className="type-tile" key={type} onClick={() => addQuestion(type)}><span className="type-tile-icon">{QUESTION_ICONS[type]}</span><span><b>{QUESTION_LABELS[type]}</b><small>{typeDescription(type)}</small></span><Icon className="type-tile-arrow" name="arrow" size={15}/></button>)}</div><div className="type-picker-foot"><Icon name="sparkle" size={16}/> Great forms ask one thing at a time.</div></div></div>}
       {showPublish && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowPublish(false); }}><div className="modal-card publish-modal"><button className="modal-close" onClick={() => setShowPublish(false)}><Icon name="close"/></button><div className="published-art"><span className="published-art-circle">✓</span><i>✦</i><b>✳</b></div><span className="published-kicker">YOU&apos;RE LIVE</span><h2>Your form is out in the world.</h2><p>Anyone with this link can respond. Responses will show up in your results.</p><div className="share-link-box"><Icon name="link" size={16}/><span>{typeof window !== "undefined" && form.slug ? `${window.location.host}/share/${form.slug}` : "Your share link"}</span><button onClick={copyLink}>{justCopied ? <Icon name="check" size={16}/> : <Icon name="copy" size={16}/>} {justCopied ? "Copied" : "Copy"}</button></div><div className="modal-actions"><Link className="button button-quiet" href={form.slug ? `/share/${form.slug}` : "#"} target="_blank"><Icon name="external" size={15}/> Preview live form</Link><button className="button button-primary" onClick={() => setShowPublish(false)}>Done <Icon name="arrow" size={15}/></button></div></div></div>}
-      {showPreview && <div className="preview-overlay"><div className="preview-toolbar"><button onClick={() => setShowPreview(false)}><Icon name="close" size={18}/> Close preview</button><span>PREVIEW MODE</span><span className="preview-ready"><i/> Looks good</span></div><div className="preview-stage"><div className="preview-form"><span className="preview-form-brand">f</span><div className="preview-form-counter">{questions.findIndex(q => q.id === selected?.id) + 1 || 1} <span>→</span> {questions.length || 1}</div><h2>{selected?.title || "Your form is ready for a question"}</h2>{selected?.description && <p>{selected.description}</p>}<div className="preview-input">{selected && renderAnswerPreview(selected)}</div><button className="button button-primary preview-next" onClick={() => setShowPreview(false)}>OK <span>↵</span></button><small className="preview-shortcut">press <kbd>Enter ↵</kbd></small></div><div className="preview-stage-footer">Made with <b>formflow</b></div></div></div>}
       {showPreview && previewForm && <Responder previewForm={previewForm} onExit={() => setShowPreview(false)}/>}
       {toast && <Toast message={toast} onClose={() => setToast("")}/>} 
     </div>

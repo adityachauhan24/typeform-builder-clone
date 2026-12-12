@@ -105,7 +105,7 @@ export function Responder({ slug, previewForm, onExit }: { slug?: string; previe
   }, [index, current?.id]);
 
   if (loading) return <main className="respondent-page respondent-loading"><span className="loader-orb"/><span>Getting your form ready…</span></main>;
-  if (!form) return <main className="respondent-page respondent-error"><div className="respondent-error-icon">!</div><h1>This form isn&apos;t available</h1><p>{error || "The link may have expired, or the form is still a draft."}</p><Link href="/" className="respondent-made">Go to Formflow <Icon name="arrow" size={14}/></Link></main>;
+  if (!form) return <main className="respondent-page respondent-error"><div className="respondent-error-icon">!</div><h1>This form isn&apos;t available</h1><p>{error || "The link may have expired, or the form is still a draft."}</p><Link href="/" className="respondent-made">Go to Typeform <Icon name="arrow" size={14}/></Link></main>;
 
   const progress = submitted ? 100 : index < 0 ? 0 : ((index + 1) / Math.max(1, form.questions.length)) * 100;
   return <main className={`respondent-page ${previewForm ? "preview-fullscreen" : ""}`}>
