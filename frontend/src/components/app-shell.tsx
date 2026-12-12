@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import type { Form } from "@/lib/types";
 import { Icon } from "./icon";
 import { Toast } from "./toast";
+import { TypeformAiPanel } from "./typeform-ai-panel";
 
 type Creator = { id: string; name: string; email: string };
 
@@ -40,6 +41,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("typeform:search", { detail: { query: searchText } }));
   }, [searchText]);
+
+  useEffect(() => {
+    const onFormCreated = (event: Event) => {
+      const form = (event as CustomEvent<{ form?: Form }>).detail?.form;
+      if (form) setForms(items => [form, ...items.filter(item => item.id !== form.id)]);
+    };
+    const onFormDeleted = (event: Event) => {
+      const id = (event as CustomEvent<{ formId?: string }>).detail?.formId;
+      if (id) setForms(items => items.filter(item => item.id !== id));
+    };
+    window.addEventListener("typeform:form-created", onFormCreated);
+    window.addEventListener("typeform:form-deleted", onFormDeleted);
+    return () => {
+      window.removeEventListener("typeform:form-created", onFormCreated);
+      window.removeEventListener("typeform:form-deleted", onFormDeleted);
+    };
+  }, []);
 
   function openAi(prompt = "") {
     window.dispatchEvent(new CustomEvent("typeform:open-ai", { detail: { prompt } }));
@@ -121,6 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
       <main className="app-main">{children}</main>
     </div>
+    <TypeformAiPanel notify={setNotice}/>
     {notice && <Toast message={notice} onClose={() => setNotice("")}/>}
   </div>;
 }
