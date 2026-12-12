@@ -9,9 +9,10 @@ import secrets
 import sqlite3
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from google import genai
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -23,6 +24,8 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).with_name(".env"))
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", Path(__file__).with_name("typeform.db")))
+TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "").strip()
+TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
 QUESTION_TYPES = {"short_text", "long_text", "multiple_choice", "dropdown", "email", "number", "yes_no", "rating"}
 DEMO_EMAIL = "demo@typeform.local"
 DEMO_PASSWORD = "TypeformDemo123!"
@@ -38,12 +41,44 @@ def uid() -> str:
     return str(uuid.uuid4())
 
 
-def connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(DB_PATH)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys = ON")
-    return db
+class DatabaseRow(dict[str, Any]):
+    """Dictionary-style row that also supports SQLite's numeric indexes."""
+
+    def __getitem__(self, key: Any) -> Any:
+        if isinstance(key, int):
+            return tuple(self.values())[key]
+        return super().__getitem__(key)
+
+
+def database_row(cursor: Any, values: tuple[Any, ...]) -> DatabaseRow:
+    return DatabaseRow((column[0], value) for column, value in zip(cursor.description or (), values))
+
+
+@contextmanager
+def connect() -> Iterator[Any]:
+    """Open local SQLite for development or hosted SQLite for deployment."""
+    if TURSO_DATABASE_URL:
+        if not TURSO_AUTH_TOKEN:
+            raise RuntimeError("TURSO_AUTH_TOKEN is required when TURSO_DATABASE_URL is configured")
+        import turso_serverless
+
+        db = turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+    else:
+        if os.getenv("REQUIRE_REMOTE_DATABASE", "false").lower() == "true":
+            raise RuntimeError("Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for the hosted database")
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(DB_PATH)
+
+    db.row_factory = database_row
+    try:
+        db.execute("PRAGMA foreign_keys = ON")
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def slugify(value: str) -> str:
@@ -137,7 +172,7 @@ def init_db() -> None:
             seed(db, demo_id)
 
 
-def seed(db: sqlite3.Connection, owner_id: str) -> None:
+def seed(db: Any, owner_id: str) -> None:
     demo_forms = [
         {
             "name": "Customer feedback",
@@ -218,14 +253,14 @@ class AuthLogin(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
-def question_json(row: sqlite3.Row) -> dict[str, Any]:
+def question_json(row: DatabaseRow) -> dict[str, Any]:
     return {
         "id": row["id"], "position": row["position"], "title": row["title"], "type": row["type"],
         "description": row["description"], "required": bool(row["required"]), "options": json.loads(row["options"]),
     }
 
 
-def form_json(db: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
+def form_json(db: Any, row: DatabaseRow) -> dict[str, Any]:
     count = db.execute("SELECT COUNT(*) FROM responses WHERE form_id=?", (row["id"],)).fetchone()[0]
     questions = db.execute("SELECT * FROM questions WHERE form_id=? ORDER BY position", (row["id"],)).fetchall()
     return {"id": row["id"], "name": row["name"], "slug": row["slug"], "status": row["status"],
@@ -233,7 +268,7 @@ def form_json(db: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
             "questions": [question_json(q) for q in questions]}
 
 
-def find_form(db: sqlite3.Connection, form_id: str, owner_id: str | None = None) -> sqlite3.Row:
+def find_form(db: Any, form_id: str, owner_id: str | None = None) -> DatabaseRow:
     row = db.execute("SELECT * FROM forms WHERE id=?", (form_id,)).fetchone()
     if not row or (owner_id and row["owner_id"] != owner_id):
         raise HTTPException(404, "Form not found")
@@ -244,11 +279,11 @@ def hash_password(password: str, salt: bytes) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000).hex()
 
 
-def user_public(user: sqlite3.Row) -> dict[str, str]:
+def user_public(user: DatabaseRow) -> dict[str, str]:
     return {"id": user["id"], "name": user["name"], "email": user["email"]}
 
 
-def issue_session(db: sqlite3.Connection, user_id: str, response: Response) -> None:
+def issue_session(db: Any, user_id: str, response: Response) -> None:
     token = secrets.token_urlsafe(32)
     db.execute("INSERT INTO sessions VALUES(?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), user_id, int(time.time()) + SESSION_SECONDS))
     same_site = os.getenv("SESSION_COOKIE_SAMESITE", "lax").lower()

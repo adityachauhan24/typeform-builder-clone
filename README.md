@@ -6,8 +6,8 @@ A Typeform-inspired form creator with creator sign-up, a drag-and-drop question 
 
 - **Frontend:** Next.js App Router, React, TypeScript
 - **Backend:** Python 3 with FastAPI
-- **Database:** SQLite (`sqlite3`, Python standard library)
-- **Deployment:** Vercel for the frontend; Render web service and a persistent disk for the FastAPI backend/database
+- **Database:** SQLite (`sqlite3`) locally; Turso's hosted SQLite-compatible database for persistent cloud data
+- **Deployment:** Vercel Hobby for the Next.js frontend; Render Free for the FastAPI backend; Turso Free for the hosted SQLite-compatible database
 
 ## Run locally
 
@@ -47,7 +47,8 @@ To inspect the local database, open `backend/typeform.db` with DB Browser for SQ
 Browser
   └─ Next.js (dashboard, builder, results, public form)
        └─ FastAPI JSON API
-            └─ SQLite file
+            ├─ Local: SQLite file (`sqlite3`)
+            └─ Deployed: hosted SQLite-compatible Turso database
 ```
 
 Creators can sign up and log in through FastAPI. Passwords are stored as salted PBKDF2 hashes; opaque sessions are stored hashed in SQLite and sent in an HttpOnly cookie. Forms belong to the signed-in creator. The builder saves the form name and ordered questions through the API. Publishing creates a slug and enables the public `/share/{slug}` route. Respondents submit answers without creator authentication. The API validates answers again and writes a response plus its answers in a single SQLite transaction. Results are read from the same database and can be exported as CSV.
@@ -89,13 +90,16 @@ Foreign keys cascade from forms to questions and responses, and from responses t
 
 ## Deployment
 
-### Frontend on Vercel
+### Free deployment: Vercel + Render + hosted SQLite
 
-Import this GitHub repository into Vercel and set the project **Root Directory** to `frontend`. Set `NEXT_PUBLIC_API_URL` to the deployed API URL followed by `/api`, for example `https://your-api.onrender.com/api`.
+The deployment configuration uses free tiers. It does not create paid compute or disks.
 
-### API and SQLite on Render
+1. Create a free Turso account and a database. In the Turso dashboard, copy the database URL and create a database auth token. Keep both private; you will enter them directly into Render, never into GitHub or frontend variables.
+2. In Render, choose **New → Blueprint**, connect this GitHub repository, and deploy the `render.yaml` Blueprint on the **Free** plan. Enter `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, and the frontend origin when prompted. If the Vercel URL is not ready yet, use `http://localhost:3000` for the first deployment and update `FRONTEND_ORIGIN` after step 3. The backend refuses to start without the remote database settings, so a free Render filesystem is never mistaken for persistent storage.
+3. In Vercel, import this GitHub repository, set **Root Directory** to `frontend`, and add `NEXT_PUBLIC_API_URL` with the Render service URL plus `/api`, for example `https://your-api.onrender.com/api`. Deploy the frontend.
+4. Copy the final Vercel deployment origin (only the `https://...vercel.app` part) into Render's `FRONTEND_ORIGIN`. Add `GEMINI_API_KEY` as a Render secret if **Create with AI** should be enabled. The Gemini key is never needed by the browser.
 
-The included `render.yaml` defines the FastAPI service and mounts a 1 GB persistent disk at `/var/data`; `DATABASE_PATH` points SQLite there. After the frontend is deployed, update `FRONTEND_ORIGIN` in the Render service to the Vercel site URL and add `GEMINI_API_KEY` under the backend service's environment variables if you want **Create with AI** online. The blueprint sets secure cross-site cookies for the separately hosted frontend and backend. The backend needs a paid Render service to use a persistent disk; a free service's local SQLite file is temporary. The service and disk are not created by this repository alone—deploy them from the Render dashboard after reviewing the plan and storage cost.
+The browser talks to Next.js on Vercel, which calls FastAPI on Render. The Render service is free and may take about a minute to wake after 15 minutes without traffic. Its local files are temporary, so production form data lives in Turso, a hosted SQLite-compatible database. The app still uses Python's built-in SQLite database locally. Turso's current Free plan advertises $0/month and does not require a credit card; keep the database on that plan and leave paid upgrades/overages disabled. Vercel Hobby is also $0/month for personal projects, and Render's Free compute is $0/month within its usage limits. These are hobby/demo tiers with usage limits, not an uptime guarantee.
 
 ## Assumptions and scope
 
