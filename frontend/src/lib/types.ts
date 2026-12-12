@@ -63,10 +63,20 @@ export const QUESTION_ICONS: Record<QuestionType, string> = {
 export const newQuestion = (type: QuestionType = "short_text"): Question => ({
   id: crypto.randomUUID(),
   position: 0,
-  title: type === "rating" ? "How would you rate your experience?" : "What would you like to ask?",
+  title:
+    type === "rating"
+      ? "How would you rate your experience?"
+      : "What would you like to ask?",
   type,
   description: "",
   required: true,
   allowMultiple: false,
-  options: type === "yes_no" ? ["Yes", "No"] : type === "rating" ? ["1", "2", "3", "4", "5"] : type === "multiple_choice" || type === "dropdown" ? ["Option 1", "Option 2", "Option 3"] : [],
+  options:
+    type === "yes_no"
+      ? ["Yes", "No"]
+      : type === "rating"
+        ? ["1", "2", "3", "4", "5"]
+        : type === "multiple_choice" || type === "dropdown"
+          ? ["Option 1", "Option 2", "Option 3"]
+          : [],
 });

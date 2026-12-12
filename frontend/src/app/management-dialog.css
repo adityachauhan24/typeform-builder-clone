@@ -1,6 +1,35 @@
-.manage-form-modal{width:min(100%,430px)}
-.manage-form-modal .text-field{height:42px;font-size:12px}
-.manage-form-modal .modal-actions{margin-top:22px}
-.danger-modal-icon{background:#fff0f0;color:#c84d56}
-.button-danger{height:35px;padding:0 13px;border:1px solid #c44650;border-radius:8px;background:#c44650;color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:11px;font-weight:700;transition:background .16s,transform .16s}
-.button-danger:hover{background:#a93640;transform:translateY(-1px)}
+.manage-form-modal {
+  width: min(100%, 430px);
+}
+.manage-form-modal .text-field {
+  height: 42px;
+  font-size: 12px;
+}
+.manage-form-modal .modal-actions {
+  margin-top: 22px;
+}
+.danger-modal-icon {
+  background: #fff0f0;
+  color: #c84d56;
+}
+.button-danger {
+  height: 35px;
+  padding: 0 13px;
+  border: 1px solid #c44650;
+  border-radius: 8px;
+  background: #c44650;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  transition:
+    background 0.16s,
+    transform 0.16s;
+}
+.button-danger:hover {
+  background: #a93640;
+  transform: translateY(-1px);
+}

@@ -5,5 +5,5 @@ import { Responder } from "@/components/responder";
 
 export default function PublicFormPage() {
   const { slug } = useParams<{ slug: string }>();
-  return <Responder slug={slug}/>;
+  return <Responder slug={slug} />;
 }

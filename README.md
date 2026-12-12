@@ -66,27 +66,27 @@ Foreign keys cascade from forms to questions and responses, and from responses t
 
 ## Main API routes
 
-| Method | Route | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/auth/signup` | Create a creator account and sign in |
-| `POST` | `/api/auth/login` | Sign in and start a session |
-| `GET` | `/api/auth/me` | Read the current signed-in creator |
-| `POST` | `/api/auth/logout` | End the current session |
-| `GET` | `/api/forms` | List forms and response counts |
-| `POST` | `/api/forms` | Create a draft |
-| `POST` | `/api/ai/generate` | Draft form questions with Gemini |
-| `GET` | `/api/forms/{id}` | Read a form and its ordered questions |
-| `PATCH` | `/api/forms/{id}` | Rename a form |
-| `PUT` | `/api/forms/{id}/questions` | Save the full ordered question list |
-| `POST` | `/api/forms/{id}/duplicate` | Copy a form without its responses |
-| `DELETE` | `/api/forms/{id}` | Delete a form and its data |
-| `POST` | `/api/forms/{id}/publish` | Publish and return a share slug |
-| `POST` | `/api/forms/{id}/unpublish` | Return a form to draft status |
-| `GET` | `/api/public/{slug}` | Fetch a published form without authentication |
-| `POST` | `/api/public/{slug}/responses` | Validate and save a public submission |
-| `GET` | `/api/forms/{id}/responses` | List submissions for a form |
-| `GET` | `/api/forms/{id}/stats` | Return counts and answer summaries |
-| `GET` | `/api/responses/{id}` | Read one complete response |
+| Method   | Route                          | Purpose                                       |
+| -------- | ------------------------------ | --------------------------------------------- |
+| `POST`   | `/api/auth/signup`             | Create a creator account and sign in          |
+| `POST`   | `/api/auth/login`              | Sign in and start a session                   |
+| `GET`    | `/api/auth/me`                 | Read the current signed-in creator            |
+| `POST`   | `/api/auth/logout`             | End the current session                       |
+| `GET`    | `/api/forms`                   | List forms and response counts                |
+| `POST`   | `/api/forms`                   | Create a draft                                |
+| `POST`   | `/api/ai/generate`             | Draft form questions with Gemini              |
+| `GET`    | `/api/forms/{id}`              | Read a form and its ordered questions         |
+| `PATCH`  | `/api/forms/{id}`              | Rename a form                                 |
+| `PUT`    | `/api/forms/{id}/questions`    | Save the full ordered question list           |
+| `POST`   | `/api/forms/{id}/duplicate`    | Copy a form without its responses             |
+| `DELETE` | `/api/forms/{id}`              | Delete a form and its data                    |
+| `POST`   | `/api/forms/{id}/publish`      | Publish and return a share slug               |
+| `POST`   | `/api/forms/{id}/unpublish`    | Return a form to draft status                 |
+| `GET`    | `/api/public/{slug}`           | Fetch a published form without authentication |
+| `POST`   | `/api/public/{slug}/responses` | Validate and save a public submission         |
+| `GET`    | `/api/forms/{id}/responses`    | List submissions for a form                   |
+| `GET`    | `/api/forms/{id}/stats`        | Return counts and answer summaries            |
+| `GET`    | `/api/responses/{id}`          | Read one complete response                    |
 
 ## Deployment
 

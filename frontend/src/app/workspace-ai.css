@@ -1,42 +1,320 @@
-.workspace-ai-button{height:35px;display:flex;align-items:center;gap:6px;padding:0 10px;border:1px solid #d8d4dc;border-radius:7px;background:#fff;color:#5b5360;font-size:10px;font-weight:600;white-space:nowrap}
-.workspace-ai-button:hover{border-color:#c4a4dc;color:#744c8a}
-@media(max-width:520px){.workspace-ai-button{height:33px;padding:0 8px;font-size:9px}}
-.typeform-ai-panel{position:fixed;z-index:125;inset:8px auto 8px 8px;width:404px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ead7f4;border-radius:17px;background:#fff;box-shadow:0 0 0 3px #f5eafb,0 12px 36px #21172826;color:#352d39;animation:typeformAiIn .2s ease}
-.typeform-ai-panel.is-expanded{width:min(520px,calc(100vw - 24px))}
-@keyframes typeformAiIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
-.typeform-ai-header{height:64px;min-height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 19px;border-bottom:1px solid #f0edf2;background:#fff}
-.typeform-ai-title{display:flex;align-items:center;gap:9px;color:#6b3987;font-size:15px}
-.typeform-ai-title strong{font-weight:600;color:#4a414e}
-.typeform-ai-tools{position:relative;display:flex;align-items:center;gap:6px}
-.typeform-ai-tools>button{width:29px;height:29px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#77707d}
-.typeform-ai-tools>button:hover{background:#f5f1f7;color:#483b50}
-.typeform-ai-menu{position:absolute;z-index:3;right:27px;top:34px;width:150px;padding:5px;border:1px solid #ebe6ef;border-radius:9px;background:#fff;box-shadow:0 8px 26px #251c2c22}
-.typeform-ai-menu button{width:100%;height:33px;padding:0 9px;border:0;border-radius:6px;background:transparent;text-align:left;color:#514858;font-size:12px}
-.typeform-ai-menu button:hover{background:#f7f4f8}
-.typeform-ai-messages{flex:1;min-height:0;display:flex;flex-direction:column;gap:17px;overflow:auto;padding:17px 20px 24px;scrollbar-color:#b8b4bb transparent;scrollbar-width:thin}
-.typeform-ai-assistant-message{width:100%;display:grid;justify-items:start;gap:10px}
-.typeform-ai-bubble{max-width:calc(100% - 12px);padding:20px 19px;border-radius:12px;background:#f6effb;color:#66596e;font-size:16px;line-height:1.52}
-.typeform-ai-user-message{max-width:88%;align-self:flex-end;padding:17px 19px;border-radius:12px;background:#f3f2f4;color:#665f69;font-size:16px;line-height:1.5;white-space:pre-wrap}
-.typeform-ai-result{width:100%;padding:15px 15px 12px;border-radius:11px;background:#f6effb;color:#62586a}
-.typeform-ai-result-check{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.5}
-.typeform-ai-result-check svg{flex:none;margin-top:1px;color:#64518b}
-.typeform-ai-offline{margin:12px 0 0 28px;color:#786c7e;font-size:12px;line-height:1.45}
-.typeform-ai-result-actions{display:flex;align-items:center;gap:17px;margin-top:14px}
-.typeform-ai-result-actions button{height:30px;display:inline-flex;align-items:center;gap:7px;padding:0 10px;border:1px solid #e4dbe9;border-radius:7px;background:#fff;color:#665a6b;font-size:12px;font-weight:600}
-.typeform-ai-result-actions button:hover{border-color:#c8add4;color:#543969}
-.typeform-ai-result-actions button+button{padding:0;border-color:transparent;background:transparent}
-.typeform-ai-result>p:first-child{margin:0;font-size:13px}
-.typeform-ai-thinking{display:flex;align-items:center;gap:5px;margin:2px 0 0 3px;color:#817688;font-size:12px}
-.typeform-ai-thinking span{width:6px;height:6px;border-radius:50%;background:#a87bc0;animation:typeformAiPulse .9s ease-in-out infinite alternate}
-.typeform-ai-thinking span:nth-child(2){animation-delay:.18s}.typeform-ai-thinking span:nth-child(3){animation-delay:.36s}
-@keyframes typeformAiPulse{to{opacity:.3;transform:translateY(-3px)}}
-.typeform-ai-composer{flex:none;margin:0 13px 13px;padding:3px 8px 7px;border:1px solid #e4b5f3;border-radius:11px;background:#fff;box-shadow:0 0 0 4px #f3e5f8}
-.typeform-ai-composer:focus-within{border-color:#cd91e3;box-shadow:0 0 0 4px #f1dff7}
-.typeform-ai-composer textarea{display:block;width:100%;min-height:47px;max-height:120px;resize:vertical;padding:9px 7px 5px;border:0;outline:0;background:transparent;color:#48404d;font:14px/1.4 'DM Sans',Arial,sans-serif}
-.typeform-ai-composer textarea::placeholder{color:#7c7480;opacity:1}
-.typeform-ai-composer-tools{height:30px;display:flex;align-items:center;gap:5px}
-.typeform-ai-composer-tools>button{width:29px;height:28px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#766d7b}
-.typeform-ai-composer-tools>button:hover{background:#f5eff7;color:#593d69}
-.typeform-ai-composer-tools .typeform-ai-send{margin-left:auto;border:1px solid #eeeaf0;background:#faf9fb;color:#8c8491}
-.typeform-ai-composer-tools .typeform-ai-send:not(:disabled){border-color:#8d58a2;background:#8d58a2;color:white}
-@media(max-width:520px){.typeform-ai-panel{inset:8px;width:calc(100vw - 16px)}.typeform-ai-panel.is-expanded{width:calc(100vw - 16px)}.typeform-ai-bubble,.typeform-ai-user-message{font-size:14px}}
+.workspace-ai-button {
+  height: 35px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid #d8d4dc;
+  border-radius: 7px;
+  background: #fff;
+  color: #5b5360;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.workspace-ai-button:hover {
+  border-color: #c4a4dc;
+  color: #744c8a;
+}
+@media (max-width: 520px) {
+  .workspace-ai-button {
+    height: 33px;
+    padding: 0 8px;
+    font-size: 9px;
+  }
+}
+.typeform-ai-panel {
+  position: fixed;
+  z-index: 125;
+  inset: 8px auto 8px 8px;
+  width: 404px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #ead7f4;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow:
+    0 0 0 3px #f5eafb,
+    0 12px 36px #21172826;
+  color: #352d39;
+  animation: typeformAiIn 0.2s ease;
+}
+.typeform-ai-panel.is-expanded {
+  width: min(520px, calc(100vw - 24px));
+}
+@keyframes typeformAiIn {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.typeform-ai-header {
+  height: 64px;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 19px;
+  border-bottom: 1px solid #f0edf2;
+  background: #fff;
+}
+.typeform-ai-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #6b3987;
+  font-size: 15px;
+}
+.typeform-ai-title strong {
+  font-weight: 600;
+  color: #4a414e;
+}
+.typeform-ai-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.typeform-ai-tools > button {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #77707d;
+}
+.typeform-ai-tools > button:hover {
+  background: #f5f1f7;
+  color: #483b50;
+}
+.typeform-ai-menu {
+  position: absolute;
+  z-index: 3;
+  right: 27px;
+  top: 34px;
+  width: 150px;
+  padding: 5px;
+  border: 1px solid #ebe6ef;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 8px 26px #251c2c22;
+}
+.typeform-ai-menu button {
+  width: 100%;
+  height: 33px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  color: #514858;
+  font-size: 12px;
+}
+.typeform-ai-menu button:hover {
+  background: #f7f4f8;
+}
+.typeform-ai-messages {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  overflow: auto;
+  padding: 17px 20px 24px;
+  scrollbar-color: #b8b4bb transparent;
+  scrollbar-width: thin;
+}
+.typeform-ai-assistant-message {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.typeform-ai-bubble {
+  max-width: calc(100% - 12px);
+  padding: 20px 19px;
+  border-radius: 12px;
+  background: #f6effb;
+  color: #66596e;
+  font-size: 16px;
+  line-height: 1.52;
+}
+.typeform-ai-user-message {
+  max-width: 88%;
+  align-self: flex-end;
+  padding: 17px 19px;
+  border-radius: 12px;
+  background: #f3f2f4;
+  color: #665f69;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.typeform-ai-result {
+  width: 100%;
+  padding: 15px 15px 12px;
+  border-radius: 11px;
+  background: #f6effb;
+  color: #62586a;
+}
+.typeform-ai-result-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.typeform-ai-result-check svg {
+  flex: none;
+  margin-top: 1px;
+  color: #64518b;
+}
+.typeform-ai-offline {
+  margin: 12px 0 0 28px;
+  color: #786c7e;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.typeform-ai-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  margin-top: 14px;
+}
+.typeform-ai-result-actions button {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid #e4dbe9;
+  border-radius: 7px;
+  background: #fff;
+  color: #665a6b;
+  font-size: 12px;
+  font-weight: 600;
+}
+.typeform-ai-result-actions button:hover {
+  border-color: #c8add4;
+  color: #543969;
+}
+.typeform-ai-result-actions button + button {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.typeform-ai-result > p:first-child {
+  margin: 0;
+  font-size: 13px;
+}
+.typeform-ai-thinking {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0 3px;
+  color: #817688;
+  font-size: 12px;
+}
+.typeform-ai-thinking span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a87bc0;
+  animation: typeformAiPulse 0.9s ease-in-out infinite alternate;
+}
+.typeform-ai-thinking span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.typeform-ai-thinking span:nth-child(3) {
+  animation-delay: 0.36s;
+}
+@keyframes typeformAiPulse {
+  to {
+    opacity: 0.3;
+    transform: translateY(-3px);
+  }
+}
+.typeform-ai-composer {
+  flex: none;
+  margin: 0 13px 13px;
+  padding: 3px 8px 7px;
+  border: 1px solid #e4b5f3;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 0 0 4px #f3e5f8;
+}
+.typeform-ai-composer:focus-within {
+  border-color: #cd91e3;
+  box-shadow: 0 0 0 4px #f1dff7;
+}
+.typeform-ai-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 47px;
+  max-height: 120px;
+  resize: vertical;
+  padding: 9px 7px 5px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #48404d;
+  font:
+    14px/1.4 "DM Sans",
+    Arial,
+    sans-serif;
+}
+.typeform-ai-composer textarea::placeholder {
+  color: #7c7480;
+  opacity: 1;
+}
+.typeform-ai-composer-tools {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.typeform-ai-composer-tools > button {
+  width: 29px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #766d7b;
+}
+.typeform-ai-composer-tools > button:hover {
+  background: #f5eff7;
+  color: #593d69;
+}
+.typeform-ai-composer-tools .typeform-ai-send {
+  margin-left: auto;
+  border: 1px solid #eeeaf0;
+  background: #faf9fb;
+  color: #8c8491;
+}
+.typeform-ai-composer-tools .typeform-ai-send:not(:disabled) {
+  border-color: #8d58a2;
+  background: #8d58a2;
+  color: white;
+}
+@media (max-width: 520px) {
+  .typeform-ai-panel {
+    inset: 8px;
+    width: calc(100vw - 16px);
+  }
+  .typeform-ai-panel.is-expanded {
+    width: calc(100vw - 16px);
+  }
+  .typeform-ai-bubble,
+  .typeform-ai-user-message {
+    font-size: 14px;
+  }
+}

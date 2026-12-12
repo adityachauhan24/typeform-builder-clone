@@ -17,9 +17,16 @@ import "./workspace-sidebar.css";
 
 export const metadata: Metadata = {
   title: "Typeform | Forms & automation",
-  description: "Create conversational forms, learn from responses, and bring better questions to life.",
+  description:
+    "Create conversational forms, learn from responses, and bring better questions to life.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
 }
