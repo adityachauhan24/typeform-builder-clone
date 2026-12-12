@@ -9,10 +9,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from google import genai
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from dotenv import load_dotenv
 
+
+load_dotenv(Path(__file__).with_name(".env"))
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", Path(__file__).with_name("typeform.db")))
 QUESTION_TYPES = {"short_text", "long_text", "multiple_choice", "dropdown", "email", "number", "yes_no", "rating"}
@@ -70,11 +74,30 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS answers (
             id TEXT PRIMARY KEY,
             response_id TEXT NOT NULL REFERENCES responses(id) ON DELETE CASCADE,
-            question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+            question_id TEXT NOT NULL,
+            question_title TEXT NOT NULL,
+            question_position INTEGER NOT NULL,
             value TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS answers_response ON answers(response_id);
         """)
+        # Keep submitted answers even if a creator later removes their question.
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(answers)")}
+        if "question_title" not in columns:
+            db.execute("ALTER TABLE answers RENAME TO answers_legacy")
+            db.execute("""CREATE TABLE answers (
+                id TEXT PRIMARY KEY,
+                response_id TEXT NOT NULL REFERENCES responses(id) ON DELETE CASCADE,
+                question_id TEXT NOT NULL,
+                question_title TEXT NOT NULL,
+                question_position INTEGER NOT NULL,
+                value TEXT NOT NULL
+            )""")
+            db.execute("""INSERT INTO answers (id,response_id,question_id,question_title,question_position,value)
+                SELECT a.id,a.response_id,a.question_id,COALESCE(q.title,'Previous question'),COALESCE(q.position,0),a.value
+                FROM answers_legacy a LEFT JOIN questions q ON q.id=a.question_id""")
+            db.execute("DROP TABLE answers_legacy")
+            db.execute("CREATE INDEX IF NOT EXISTS answers_response ON answers(response_id)")
         if db.execute("SELECT COUNT(*) FROM forms").fetchone()[0] == 0:
             seed(db)
 
@@ -124,8 +147,8 @@ def seed(db: sqlite3.Connection) -> None:
         for row in item["responses"]:
             response_id = uid()
             db.execute("INSERT INTO responses VALUES(?,?,?)", (response_id, form_id, timestamp))
-            for question_id, value in zip(question_ids, row):
-                db.execute("INSERT INTO answers VALUES(?,?,?,?)", (uid(), response_id, question_id, json.dumps(value)))
+            for position, ((title, _kind, _description, _required, _options), question_id, value) in enumerate(zip(item["questions"], question_ids, row)):
+                db.execute("INSERT INTO answers VALUES(?,?,?,?,?,?)", (uid(), response_id, question_id, title, position, json.dumps(value)))
 
 
 class FormCreate(BaseModel):
@@ -142,6 +165,11 @@ class QuestionList(BaseModel):
 
 class PublicSubmission(BaseModel):
     answers: dict[str, Any] = Field(default_factory=dict)
+
+
+class AiFormRequest(BaseModel):
+    prompt: str = Field(min_length=8, max_length=1800)
+    question_count: int = Field(default=5, ge=2, le=12)
 
 
 def question_json(row: sqlite3.Row) -> dict[str, Any]:
@@ -178,6 +206,85 @@ def startup() -> None:
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/ai/generate")
+def generate_form_with_ai(payload: AiFormRequest) -> dict[str, Any]:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise HTTPException(503, "AI setup is not finished yet. Add GEMINI_API_KEY to the backend environment first.")
+
+    allowed_types = sorted(QUESTION_TYPES)
+    schema = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "questions": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "type": {"type": "string", "enum": allowed_types},
+                        "description": {"type": "string"},
+                        "required": {"type": "boolean"},
+                        "options": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["title", "type", "description", "required", "options"],
+                },
+            },
+        },
+        "required": ["name", "questions"],
+    }
+    instruction = (
+        "Create a concise, welcoming Typeform-style questionnaire from the creator's request. "
+        f"Return exactly {payload.question_count} useful questions. Keep wording clear and neutral. "
+        "Use only the provided question types. Choice, dropdown, yes/no, and rating questions must include useful options. "
+        "For yes/no use exactly Yes and No. For rating use 1 through 5. Do not include an introduction as a question. "
+        f"Creator request: {payload.prompt.strip()}"
+    )
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.interactions.create(
+            model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
+            input=instruction,
+            response_format={"type": "text", "mime_type": "application/json", "schema": schema},
+            store=False,
+        )
+        generated = json.loads(response.output_text or "{}")
+        raw_questions = generated.get("questions", [])
+        if not isinstance(raw_questions, list) or not raw_questions:
+            raise ValueError("The model returned no questions")
+
+        questions = []
+        for item in raw_questions[:payload.question_count]:
+            if not isinstance(item, dict):
+                continue
+            kind = item.get("type") if item.get("type") in QUESTION_TYPES else "short_text"
+            options = item.get("options", [])
+            if not isinstance(options, list):
+                options = []
+            options = [str(option).strip()[:100] for option in options[:8] if str(option).strip()]
+            if kind == "yes_no":
+                options = ["Yes", "No"]
+            elif kind == "rating":
+                options = ["1", "2", "3", "4", "5"]
+            elif kind in {"multiple_choice", "dropdown"} and len(options) < 2:
+                options = ["Option 1", "Option 2", "Option 3"]
+            questions.append({
+                "title": str(item.get("title", "" )).strip()[:220] or "What would you like to ask?",
+                "type": kind,
+                "description": str(item.get("description", "")).strip()[:300],
+                "required": bool(item.get("required", True)),
+                "options": options,
+            })
+        if not questions:
+            raise ValueError("The model returned invalid questions")
+        return {"name": str(generated.get("name", "New form")).strip()[:80] or "New form", "questions": questions}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "Gemini could not draft this form. Try a shorter or clearer description.") from exc
 
 
 @app.get("/api/forms")
@@ -305,14 +412,14 @@ def submit_response(slug: str, payload: PublicSubmission) -> dict[str, Any]:
         if not form:
             raise HTTPException(404, "This form is unavailable")
         questions = [question_json(row) for row in db.execute("SELECT * FROM questions WHERE form_id=? ORDER BY position", (form["id"],))]
-        known_ids = {question["id"] for question in questions}
         for question in questions:
             validate_answer(question, payload.answers.get(question["id"]))
         response_id, submitted_at = uid(), now()
         db.execute("INSERT INTO responses VALUES(?,?,?)", (response_id, form["id"], submitted_at))
-        for question_id, value in payload.answers.items():
-            if question_id in known_ids and value is not None and value != "":
-                db.execute("INSERT INTO answers VALUES(?,?,?,?)", (uid(), response_id, question_id, json.dumps(value)))
+        by_id = {question["id"]: question for question in questions}
+        for question_id, question in by_id.items():
+            value = payload.answers.get(question_id)
+            db.execute("INSERT INTO answers VALUES(?,?,?,?,?,?)", (uid(), response_id, question_id, question["title"], question["position"], json.dumps(value)))
         return {"id": response_id, "submittedAt": submitted_at}
 
 
@@ -323,8 +430,8 @@ def list_responses(form_id: str) -> list[dict[str, Any]]:
         rows = db.execute("SELECT * FROM responses WHERE form_id=? ORDER BY submitted_at DESC", (form_id,)).fetchall()
         output = []
         for response in rows:
-            answers = db.execute("SELECT q.id, q.title, q.position, a.value FROM answers a JOIN questions q ON q.id=a.question_id WHERE a.response_id=? ORDER BY q.position", (response["id"],)).fetchall()
-            output.append({"id": response["id"], "submittedAt": response["submitted_at"], "answers": {a["id"]: json.loads(a["value"]) for a in answers}, "answerList": [{"questionId": a["id"], "question": a["title"], "value": json.loads(a["value"])} for a in answers]})
+            answers = db.execute("SELECT question_id, question_title, question_position, value FROM answers WHERE response_id=? ORDER BY question_position", (response["id"],)).fetchall()
+            output.append({"id": response["id"], "submittedAt": response["submitted_at"], "answers": {a["question_id"]: json.loads(a["value"]) for a in answers}, "answerList": [{"questionId": a["question_id"], "question": a["question_title"], "value": json.loads(a["value"])} for a in answers]})
         return output
 
 
@@ -336,7 +443,7 @@ def form_stats(form_id: str) -> dict[str, Any]:
         total = db.execute("SELECT COUNT(*) FROM responses WHERE form_id=?", (form_id,)).fetchone()[0]
         stats = []
         for question in questions:
-            values = [json.loads(row[0]) for row in db.execute("SELECT a.value FROM answers a JOIN responses r ON r.id=a.response_id WHERE r.form_id=? AND a.question_id=?", (form_id, question["id"]))]
+            values = [value for row in db.execute("SELECT a.value FROM answers a JOIN responses r ON r.id=a.response_id WHERE r.form_id=? AND a.question_id=?", (form_id, question["id"])) if (value := json.loads(row[0])) not in (None, "")]
             counts: dict[str, int] = {}
             if question["type"] in {"multiple_choice", "dropdown", "yes_no", "rating"}:
                 for value in values:
@@ -351,5 +458,5 @@ def get_response(response_id: str) -> dict[str, Any]:
         response = db.execute("SELECT * FROM responses WHERE id=?", (response_id,)).fetchone()
         if not response:
             raise HTTPException(404, "Response not found")
-        answers = db.execute("SELECT q.id, q.title, q.type, a.value FROM answers a JOIN questions q ON q.id=a.question_id WHERE a.response_id=? ORDER BY q.position", (response_id,)).fetchall()
-        return {"id": response["id"], "formId": response["form_id"], "submittedAt": response["submitted_at"], "answers": [{"questionId": a["id"], "question": a["title"], "type": a["type"], "value": json.loads(a["value"])} for a in answers]}
+        answers = db.execute("SELECT question_id, question_title, question_position, value FROM answers WHERE response_id=? ORDER BY question_position", (response_id,)).fetchall()
+        return {"id": response["id"], "formId": response["form_id"], "submittedAt": response["submitted_at"], "answers": [{"questionId": a["question_id"], "question": a["question_title"], "value": json.loads(a["value"])} for a in answers]}

@@ -16,6 +16,10 @@ export function Dashboard() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [showAi, setShowAi] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiQuestionCount, setAiQuestionCount] = useState(5);
+  const [aiBusy, setAiBusy] = useState(false);
   const [newName, setNewName] = useState("");
 
   const notify = useCallback((message: string) => setToast(message), []);
@@ -38,6 +42,23 @@ export function Dashboard() {
       const form = await api.createForm(newName.trim() || "Untitled form");
       window.location.href = `/forms/${form.id}`;
     } catch (e) { notify(e instanceof Error ? e.message : "Could not create form."); setBusy(false); }
+  }
+
+  async function createFormWithAi() {
+    if (aiPrompt.trim().length < 8) { notify("Tell Gemini a little more about the form you need."); return; }
+    setAiBusy(true);
+    let created: Form | undefined;
+    try {
+      const generated = await api.generateForm(aiPrompt.trim(), aiQuestionCount);
+      created = await api.createForm(generated.name || "New form");
+      const questions = generated.questions.map((question, position) => ({ id: crypto.randomUUID(), position, ...question }));
+      await api.saveQuestions(created.id, questions);
+      window.location.href = `/forms/${created.id}`;
+    } catch (e) {
+      if (created) await api.deleteForm(created.id).catch(() => undefined);
+      notify(e instanceof Error ? e.message : "Could not draft your form with Gemini.");
+      setAiBusy(false);
+    }
   }
 
   async function handleDuplicate(form: Form) {
@@ -76,7 +97,7 @@ export function Dashboard() {
     <div className="dashboard-page page-enter">
       <header className="dashboard-header">
         <div><div className="eyebrow">SATURDAY, DECEMBER 12</div><h1>Good morning, Aditya <span className="wave">✳</span></h1><p>Here&apos;s what&apos;s happening with your forms today.</p></div>
-        <button className="button button-primary" onClick={() => { setNewName(""); setShowCreate(true); }}><Icon name="plus" size={17}/> Create a form</button>
+        <div className="dashboard-actions"><button className="button button-secondary" onClick={() => { setAiPrompt(""); setShowAi(true); }}><Icon name="sparkle" size={16}/> Create with AI</button><button className="button button-primary" onClick={() => { setNewName(""); setShowCreate(true); }}><Icon name="plus" size={17}/> Create a form</button></div>
       </header>
 
       <section className="welcome-banner">
@@ -107,6 +128,7 @@ export function Dashboard() {
         {forms.length > 0 && <div className="table-footer">Showing {visibleForms.length} of {forms.length} forms <span>·</span> All changes saved</div>}
       </section>
       {showCreate && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowCreate(false); }}><div className="modal-card create-modal"><button className="modal-close" onClick={() => setShowCreate(false)}><Icon name="close"/></button><span className="modal-icon"><Icon name="sparkle"/></span><h2>Let&apos;s make a form</h2><p>Give it a name. You can always change it later.</p><label className="field-label" htmlFor="new-form-name">Form name</label><input id="new-form-name" className="text-field" autoFocus placeholder="e.g. Customer feedback" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") createForm(); }}/><div className="modal-actions"><button className="button button-quiet" onClick={() => setShowCreate(false)}>Cancel</button><button className="button button-primary" disabled={busy} onClick={createForm}>{busy ? "Creating…" : "Create form"}<Icon name="arrow" size={16}/></button></div></div></div>}
+      {showAi && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !aiBusy) setShowAi(false); }}><div className="modal-card ai-modal"><button className="modal-close" disabled={aiBusy} onClick={() => setShowAi(false)}><Icon name="close"/></button><span className="modal-icon"><Icon name="sparkle"/></span><div className="eyebrow">GEMINI AI</div><h2>What should your form be about?</h2><p>Describe the people you want to ask and what you want to learn. You can edit every question afterward.</p><label className="field-label" htmlFor="ai-form-prompt">Your idea</label><textarea id="ai-form-prompt" className="text-field ai-prompt" autoFocus maxLength={1800} placeholder="For example: A short feedback form for people who recently bought handmade candles. Ask about scent, packaging, and what we could improve." value={aiPrompt} onChange={e => setAiPrompt(e.target.value)}/><div className="ai-modal-settings"><label className="field-label" htmlFor="ai-question-count">Number of questions</label><select id="ai-question-count" className="text-field ai-count" value={aiQuestionCount} onChange={e => setAiQuestionCount(Number(e.target.value))}>{[2,3,4,5,6,7,8,9,10,11,12].map(count => <option key={count} value={count}>{count} questions</option>)}</select></div><div className="ai-privacy-note">Your prompt is sent to Google Gemini to draft the questions. The API key stays on the backend.</div><div className="modal-actions"><button className="button button-quiet" disabled={aiBusy} onClick={() => setShowAi(false)}>Cancel</button><button className="button button-primary" disabled={aiBusy || aiPrompt.trim().length < 8} onClick={createFormWithAi}>{aiBusy ? "Drafting your form…" : "Generate form"}<Icon name="sparkle" size={15}/></button></div></div></div>}
       {toast && <Toast message={toast} onClose={() => setToast("")}/>} 
     </div>
   </AppShell>;

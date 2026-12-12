@@ -1,0 +1,18 @@
+# Frontend dependencies and output
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.vercel/
+frontend/.env.local
+
+# Python runtime and local database
+backend/.venv/
+backend/__pycache__/
+backend/*.py[cod]
+backend/typeform.db
+backend/.env
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db

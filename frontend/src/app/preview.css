@@ -1,0 +1,4 @@
+.preview-fullscreen{position:fixed;inset:0;z-index:120}
+.preview-exit{height:29px;display:flex;align-items:center;gap:5px;border:1px solid #e7e3ed;background:white;border-radius:6px;padding:0 8px;color:#77727f;font-size:9px}
+.preview-exit:hover{background:#f6f4fa}
+.preview-overlay{display:none}

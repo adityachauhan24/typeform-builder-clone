@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "./app-shell";
 import { Icon } from "./icon";
 import { Toast } from "./toast";
+import { Responder } from "./responder";
 import { api } from "@/lib/api";
 import { newQuestion, QUESTION_ICONS, QUESTION_LABELS } from "@/lib/types";
 import type { Form, Question, QuestionType } from "@/lib/types";
@@ -25,9 +26,11 @@ export function Builder({ formId }: { formId: string }) {
   const [draggedId, setDraggedId] = useState("");
   const [justCopied, setJustCopied] = useState(false);
   const firstSave = useRef(true);
+  const saveTimer = useRef<number | null>(null);
 
   const notify = useCallback((message: string) => setToast(message), []);
   const selected = useMemo(() => questions.find(q => q.id === selectedId) || questions[0] || null, [questions, selectedId]);
+  const previewForm = useMemo(() => form ? { id: form.id, name: form.name, slug: form.slug || "", questions } : undefined, [form, questions]);
 
   useEffect(() => {
     api.getForm(formId).then(data => {
@@ -43,8 +46,10 @@ export function Builder({ formId }: { formId: string }) {
     if (firstSave.current) { firstSave.current = false; return; }
     setSaveState("saving");
     const timer = window.setTimeout(() => {
+      saveTimer.current = null;
       api.saveQuestions(formId, questions).then(() => setSaveState("saved")).catch(() => setSaveState("error"));
     }, 650);
+    saveTimer.current = timer;
     return () => window.clearTimeout(timer);
   }, [questions, formId, loading]);
 
@@ -88,6 +93,10 @@ export function Builder({ formId }: { formId: string }) {
 
   async function publish() {
     try {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      setSaveState("saving");
+      await api.saveQuestions(formId, questions);
+      setSaveState("saved");
       const published = await api.publishForm(formId);
       setForm(published);
       setShowPublish(true);
@@ -139,6 +148,7 @@ export function Builder({ formId }: { formId: string }) {
       {showTypes && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowTypes(false); }}><div className="modal-card type-picker"><div className="type-picker-head"><div><div className="eyebrow">ADD TO YOUR FORM</div><h2>Choose a question type</h2><p>Start with the kind of answer you want.</p></div><button className="icon-button" onClick={() => setShowTypes(false)}><Icon name="close"/></button></div><div className="type-grid">{questionTypes.map(type => <button className="type-tile" key={type} onClick={() => addQuestion(type)}><span className="type-tile-icon">{QUESTION_ICONS[type]}</span><span><b>{QUESTION_LABELS[type]}</b><small>{typeDescription(type)}</small></span><Icon className="type-tile-arrow" name="arrow" size={15}/></button>)}</div><div className="type-picker-foot"><Icon name="sparkle" size={16}/> Great forms ask one thing at a time.</div></div></div>}
       {showPublish && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowPublish(false); }}><div className="modal-card publish-modal"><button className="modal-close" onClick={() => setShowPublish(false)}><Icon name="close"/></button><div className="published-art"><span className="published-art-circle">✓</span><i>✦</i><b>✳</b></div><span className="published-kicker">YOU&apos;RE LIVE</span><h2>Your form is out in the world.</h2><p>Anyone with this link can respond. Responses will show up in your results.</p><div className="share-link-box"><Icon name="link" size={16}/><span>{typeof window !== "undefined" && form.slug ? `${window.location.host}/share/${form.slug}` : "Your share link"}</span><button onClick={copyLink}>{justCopied ? <Icon name="check" size={16}/> : <Icon name="copy" size={16}/>} {justCopied ? "Copied" : "Copy"}</button></div><div className="modal-actions"><Link className="button button-quiet" href={form.slug ? `/share/${form.slug}` : "#"} target="_blank"><Icon name="external" size={15}/> Preview live form</Link><button className="button button-primary" onClick={() => setShowPublish(false)}>Done <Icon name="arrow" size={15}/></button></div></div></div>}
       {showPreview && <div className="preview-overlay"><div className="preview-toolbar"><button onClick={() => setShowPreview(false)}><Icon name="close" size={18}/> Close preview</button><span>PREVIEW MODE</span><span className="preview-ready"><i/> Looks good</span></div><div className="preview-stage"><div className="preview-form"><span className="preview-form-brand">f</span><div className="preview-form-counter">{questions.findIndex(q => q.id === selected?.id) + 1 || 1} <span>→</span> {questions.length || 1}</div><h2>{selected?.title || "Your form is ready for a question"}</h2>{selected?.description && <p>{selected.description}</p>}<div className="preview-input">{selected && renderAnswerPreview(selected)}</div><button className="button button-primary preview-next" onClick={() => setShowPreview(false)}>OK <span>↵</span></button><small className="preview-shortcut">press <kbd>Enter ↵</kbd></small></div><div className="preview-stage-footer">Made with <b>formflow</b></div></div></div>}
+      {showPreview && previewForm && <Responder previewForm={previewForm} onExit={() => setShowPreview(false)}/>}
       {toast && <Toast message={toast} onClose={() => setToast("")}/>} 
     </div>
   </AppShell>;

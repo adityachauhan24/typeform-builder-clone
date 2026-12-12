@@ -1,0 +1,10 @@
+.dashboard-actions{display:flex;align-items:center;gap:8px}
+.ai-modal{width:min(100%,510px)}
+.ai-modal>.eyebrow{margin:0 0 6px;color:#795fd6}
+.ai-modal>p{max-width:420px}
+.ai-prompt{display:block;height:116px;padding:10px;resize:vertical;line-height:1.55}
+.ai-modal-settings{display:flex;justify-content:space-between;align-items:center;margin-top:13px}
+.ai-modal-settings .field-label{margin:0}
+.ai-count{width:148px;height:34px;padding:0 9px;background:white}
+.ai-privacy-note{margin-top:14px;padding:9px 10px;border-radius:7px;background:#f8f6fc;color:#85808f;font-size:9px;line-height:1.5}
+@media(max-width:700px){.dashboard-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}.dashboard-actions .button{padding:0 8px;font-size:9px}.ai-modal{padding:22px}.ai-modal-settings{gap:10px}.ai-count{width:132px}}

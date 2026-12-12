@@ -1,4 +1,4 @@
-import type { Form, ResponseRecord } from "./types";
+import type { Form, Question, ResponseRecord } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -22,13 +22,14 @@ export const api = {
   listForms: () => request<Form[]>("/forms"),
   getForm: (id: string) => request<Form>(`/forms/${id}`),
   createForm: (name = "Untitled form") => request<Form>("/forms", { method: "POST", body: JSON.stringify({ name }) }),
+  generateForm: (prompt: string, questionCount: number) => request<{ name: string; questions: Omit<Question, "id" | "position">[] }>("/ai/generate", { method: "POST", body: JSON.stringify({ prompt, question_count: questionCount }) }),
   renameForm: (id: string, name: string) => request<Form>(`/forms/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
   saveQuestions: (id: string, questions: Form["questions"]) => request<Form>(`/forms/${id}/questions`, { method: "PUT", body: JSON.stringify({ questions }) }),
   duplicateForm: (id: string) => request<Form>(`/forms/${id}/duplicate`, { method: "POST" }),
   deleteForm: (id: string) => request<{ deleted: boolean }>(`/forms/${id}`, { method: "DELETE" }),
   publishForm: (id: string) => request<Form>(`/forms/${id}/publish`, { method: "POST" }),
   unpublishForm: (id: string) => request<Form>(`/forms/${id}/unpublish`, { method: "POST" }),
-  publicForm: (slug: string) => request<Pick<Form, "id" | "name" | "slug" | "questions">>(`/public/${slug}`),
+  publicForm: (slug: string) => request<{ id: string; name: string; slug: string; questions: Question[] }>(`/public/${slug}`),
   submitResponse: (slug: string, answers: Record<string, unknown>) => request<{ id: string; submittedAt: string }>(`/public/${slug}/responses`, { method: "POST", body: JSON.stringify({ answers }) }),
   responses: (id: string) => request<ResponseRecord[]>(`/forms/${id}/responses`),
   stats: (id: string) => request<{ responseCount: number; questions: { questionId: string; title: string; type: string; count: number; counts: Record<string, number>; values: unknown[] }[] }>(`/forms/${id}/stats`),
