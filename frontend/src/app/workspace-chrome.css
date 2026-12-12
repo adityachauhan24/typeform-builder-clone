@@ -27,3 +27,64 @@
 @media(max-width:800px){.workspace-heading{flex-direction:column;margin-bottom:38px}.workspace-toolbar{width:100%;justify-content:flex-end;flex-wrap:wrap}.workspace-form-table{overflow-x:auto}.workspace-form-head,.workspace-form-row{min-width:810px}.workspace-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-heading+.api-error{margin:-22px 0 24px}}
 @media(max-width:700px){.app-workspace-layout>.sidebar{width:64px;height:calc(100vh - 58px);padding:14px 7px}.app-workspace-layout .workspace-select{justify-content:center;padding:4px;margin-bottom:18px}.app-workspace-layout .workspace-copy,.app-workspace-layout .workspace-select>svg,.app-workspace-layout .sidebar-label,.app-workspace-layout .side-nav>a:not(:first-child),.app-workspace-layout .side-nav>button,.app-workspace-layout .sidebar-bottom{display:none}.app-workspace-layout .side-nav>a{justify-content:center;font-size:0}.app-workspace-layout .side-nav>a svg{width:19px;height:19px}.product-nav{height:59px;gap:16px;padding:0 14px 9px;overflow-x:auto}.product-nav>button{font-size:9px}.product-nav-divider{height:17px}}
 @media(max-width:520px){.dashboard-page{padding:23px 12px 35px}.workspace-title-area{gap:4px}.workspace-title-area h1{font-size:22px}.workspace-invite{margin-left:6px;font-size:10px}.workspace-toolbar{justify-content:flex-start;gap:6px}.workspace-date-sort{min-width:140px;height:33px;font-size:9px}.workspace-view-toggle{height:33px}.workspace-view-toggle button{height:29px;padding:0 7px;font-size:9px}.workspace-new-form{height:33px;padding:0 8px;font-size:9px}.workspace-search{order:5;width:100%}.workspace-form-grid{grid-template-columns:1fr}.workspace-heading+.api-error{margin:0 0 20px}}
+
+/* Workspace proportions from the signed-in Typeform view. */
+.global-topbar{height:78px;padding:0 24px;border-bottom:0}
+.global-topbar-left{gap:6px}
+.app-brand{width:14px;height:40px;flex:none;overflow:hidden;border-radius:9px;background:#171519}
+.app-brand .brand-mark{display:none}
+.workspace-switch-wrap{margin-left:0}
+.top-workspace-switch{height:48px;gap:10px;font-size:16px;font-weight:500}
+.top-workspace-avatar{width:40px;height:40px;border-radius:11px;font-size:20px}
+.global-avatar{width:40px;height:40px;font-size:13px!important}
+.product-nav{height:74px}
+.workspace-product-nav{
+  margin:0 20px;
+  height:74px;
+  align-items:center;
+  gap:8px;
+  padding:0 16px;
+  border:0;
+  border-radius:16px 16px 0 0;
+  background:#f7f7f8;
+}
+.workspace-product-nav .product-tab{height:48px;font-size:16px}
+.workspace-product-nav .product-nav-divider{margin-inline:8px}
+.app-workspace-layout{
+  min-height:calc(100vh - 152px);
+  margin:0 20px;
+  background:#f7f7f8;
+}
+.app-workspace-layout>.workspace-sidebar{
+  width:322px;
+  height:calc(100vh - 152px);
+  top:152px;
+  padding-top:22px;
+}
+.workspace-sidebar .sidebar-create-form{height:42px;border-radius:10px}
+.sidebar-search{margin-top:21px}
+.app-main>.dashboard-page{min-height:calc(100vh - 152px)}
+.dashboard-page{padding:42px 42px 55px}
+.workspace-heading{margin-bottom:150px}
+.workspace-title-area h1{font-size:31px;letter-spacing:-.8px}
+.workspace-search-toggle,.workspace-date-sort,.workspace-view-toggle{height:40px}
+.workspace-view-toggle button{height:35px;font-size:12px}
+.workspace-new-form{height:40px;font-size:12px}
+.workspace-form-head{height:53px}
+.empty-forms{min-height:266px;padding:0;justify-content:center;gap:34px}
+.empty-icon{width:60px;height:60px;margin:0;border-radius:13px;background:#e3f0fc;color:#12578d}
+.empty-forms>b{color:#111;font-size:24px;font-weight:400}
+.empty-forms>.workspace-empty-help{display:none}
+.empty-forms>p:not(.workspace-empty-help){display:block}
+.empty-forms .workspace-new-form{height:42px;padding:0 17px;font-size:14px}
+.sidebar-private-title{padding:32px 15px 24px}
+@media(max-width:1200px){.dashboard-page{padding-right:28px;padding-left:28px}.workspace-heading{margin-bottom:100px}}
+@media(max-width:760px){
+  .global-topbar{height:64px;padding:0 13px}
+  .workspace-product-nav{margin:0 8px;height:59px;padding:0 8px;border-radius:12px 12px 0 0}
+  .workspace-product-nav .product-tab{height:42px;font-size:11px}
+  .app-workspace-layout{min-height:calc(100vh - 123px);margin:0 8px}
+  .app-workspace-layout>.workspace-sidebar{height:calc(100vh - 123px);top:123px}
+  .app-main>.dashboard-page{min-height:calc(100vh - 123px)}
+  .workspace-heading{margin-bottom:38px}
+}

@@ -258,18 +258,17 @@
 @media(max-width:900px){.marketing-story{padding-left:45px;padding-right:45px}.marketing-story .story-copy h2{font-size:clamp(34px,4.2vw,46px)}.marketing-story .demo-window{width:min(100%,460px)}.research-layout{grid-template-columns:.95fr 1.05fr}.research-study-card{width:min(430px,100%);height:270px}.research-interview>b{font-size:16px}}
 @media(max-width:650px){.marketing-story{min-height:auto;padding:66px 22px 38px;margin-block:-50svh}.marketing-story .story-copy h2{font-size:39px}.marketing-story .story-copy p{font-size:12px}.marketing-story .demo-window{min-height:245px}.marketing-features{gap:17px;padding-top:4px}.marketing-features article>span{width:27px;height:27px}.marketing-features article>span svg{width:15px;height:15px}.marketing-features b{font-size:10px}.marketing-features p{font-size:8px}.growth-heading h2{font-size:34px}.growth-copy h3{font-size:26px}.growth-copy p{font-size:10px}.growth-features{gap:17px}.growth-features article>span,.research-features article>span{width:27px;height:27px}.growth-features article>span svg,.research-features article>span svg{width:14px;height:14px}.growth-features b,.research-features b{font-size:10px}.growth-features p,.research-features p{font-size:8px}.research-layout,.research-features{max-width:440px}.research-section{padding-left:22px;padding-right:22px}.research-art{height:285px}.research-study-card{width:min(370px,94%);height:224px}.research-interview{padding:17px 12px}.research-interview>b{font-size:13px}.research-interview>small{font-size:7px}.customer-story-grid{max-width:none}.customer-stories-heading h2{font-size:35px}.customer-story-art{height:155px}.customer-story-card>small{font-size:6px}.customer-story-card h3{font-size:14px}.marketing-links a,.marketing-account>a,.marketing-nav-trigger{font-size:10px}.motion-sticky{background:#29212b}}
 
-/* Match the rounded, scroll-led white wipe and the Typeform story-card glide. */
-.motion-sticky:before,
-.motion-sticky:after{
-  clip-path:polygon(var(--white-curve-points, 0 0),100% 100%,0 100%);
-}
+/* Restore the shallow rounded wipe and its fine pink boundary. */
 .motion-sticky:before{
-  opacity:var(--edge-glow-opacity,.88);
-  background:#bd5bd5;
-  filter:blur(48px);
-  transform:none;
+  opacity:var(--edge-glow-opacity,.84);
+  background:#c56add;
+  filter:blur(34px);
+  transform:translateY(-4px);
 }
-.motion-sticky:after{background:#fff;filter:none}
+.motion-sticky:after{
+  background:#fff;
+  filter:drop-shadow(0 -7px 13px rgba(188,74,214,.5)) drop-shadow(0 6px 10px rgba(177,77,204,.3));
+}
 
 .customer-stories{
   height:100svh;

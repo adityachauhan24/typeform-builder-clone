@@ -30,20 +30,20 @@ export function HomepageProductVideo() {
 
         const boundedReveal = Math.max(0, Math.min(1, reveal));
         const revealHeight = sticky.offsetHeight * boundedReveal;
-        const curve = Math.min(sticky.offsetHeight * 0.07, revealHeight * 0.42);
-        const curvePoints = Array.from({ length: 41 }, (_, index) => {
-          const x = index * 2.5;
-          const unit = x / 100;
-          const y = curve * 4 * unit * (1 - unit);
-          return `${x}% ${y.toFixed(2)}px`;
-        }).join(",");
+        // A shallow five-point arc keeps the edge rounded like the earlier wipe.
+        const curve = Math.min(38, revealHeight);
+        const curveAt = (position: number) => `${(curve * 4 * position * (1 - position)).toFixed(2)}px`;
         // Bring the next section into view during the white wipe, not after it.
         const storyRiseProgress = Math.max(0, Math.min(1, (progress - 0.5) / 0.25));
 
         section.style.setProperty("--video-rise", `${progress * stage.offsetHeight * 1.15}px`);
         section.style.setProperty("--white-reveal", `${boundedReveal * 100}%`);
-        section.style.setProperty("--white-curve-points", curvePoints);
-        section.style.setProperty("--edge-glow-opacity", `${Math.max(0.2, 0.88 - boundedReveal * 0.58)}`);
+        section.style.setProperty("--white-curve-10", curveAt(0.1));
+        section.style.setProperty("--white-curve-20", curveAt(0.2));
+        section.style.setProperty("--white-curve-30", curveAt(0.3));
+        section.style.setProperty("--white-curve-40", curveAt(0.4));
+        section.style.setProperty("--white-curve-50", curveAt(0.5));
+        section.style.setProperty("--edge-glow-opacity", `${Math.max(0.2, 0.84 - boundedReveal * 0.58)}`);
         story?.style.setProperty("--story-rise", `${storyRiseProgress * sticky.offsetHeight * 0.5}px`);
       });
     };

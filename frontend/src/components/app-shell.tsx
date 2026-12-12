@@ -58,17 +58,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!ready || !creator) return <div className="app-auth-loading"><span className="loader-orb"/><span>Opening your workspace…</span></div>;
 
   const initials = creator.name.split(/\s+/).map(part => part[0]).slice(0, 2).join("").toUpperCase();
+  const workspaceHandle = creator.email.split("@")[0] || creator.name;
 
   return <div className="app-frame">
     <header className="global-topbar">
       <div className="global-topbar-left">
-        <Link className="app-brand" href="/workspace"><span className="brand-mark"><span/><span/><span/></span><span>typeform</span></Link>
+        <Link className="app-brand" href="/workspace" aria-label="Typeform workspace"><span className="brand-mark"><span/><span/><span/></span></Link>
         <div className="workspace-switch-wrap">
           <button className="top-workspace-switch" onClick={() => { setWorkspaceOpen(open => !open); setProfileOpen(false); }} aria-expanded={workspaceOpen}>
-            <span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span>{creator.name}&apos;s workspace</span><Icon name="chevron" size={14}/>
+            <span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span>{workspaceHandle}</span><Icon name="chevron" size={14}/>
           </button>
           {workspaceOpen && <div className="workspace-switch-menu">
-            <b>Workspaces</b><span className="workspace-current-option"><span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span><strong>{creator.name}&apos;s workspace</strong><small>Personal workspace</small></span><Icon name="check" size={16}/></span>
+            <b>Workspaces</b><span className="workspace-current-option"><span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span><strong>{workspaceHandle}</strong><small>Personal workspace</small></span><Icon name="check" size={16}/></span>
             <button onClick={() => placeholder("Creating a workspace")}>＋ Create a workspace</button>
           </div>}
         </div>
