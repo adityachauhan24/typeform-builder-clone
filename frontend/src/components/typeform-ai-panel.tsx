@@ -50,7 +50,9 @@ export function TypeformAiPanel({ notify }: { notify: (message: string) => void 
     setBusy(true);
     let created: Form | undefined;
     try {
-      const generated = await api.generateForm(idea, 5);
+      const requestedCount = idea.match(/\b(\d{1,2})\s*questions?\b/i)?.[1];
+      const questionCount = requestedCount ? Math.max(2, Math.min(12, Number(requestedCount))) : 5;
+      const generated = await api.generateForm(idea, questionCount);
       created = await api.createForm(generated.name || "New form");
       const questions = generated.questions.map((question, position) => ({ id: crypto.randomUUID(), position, ...question }));
       const saved = await api.saveQuestions(created.id, questions);

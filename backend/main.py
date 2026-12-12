@@ -10,6 +10,7 @@ import secrets
 import sqlite3
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +24,8 @@ from dotenv import load_dotenv
 
 
 load_dotenv(Path(__file__).with_name(".env"))
+
+AI_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="gemini-draft")
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", Path(__file__).with_name("typeform.db")))
 TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "").strip()
@@ -404,18 +407,20 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
         "For yes/no use exactly Yes and No. For rating use 1 through 5. Do not include an introduction as a question. "
         f"Creator request: {payload.prompt.strip()}"
     )
+    future = None
     try:
         model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
         thinking_level = "minimal" if "flash-lite" in model else "low"
         client = genai.Client(api_key=api_key)
-        response = client.interactions.create(
+        future = AI_EXECUTOR.submit(client.interactions.create,
             model=model,
             input=instruction,
             generation_config={"thinking_level": thinking_level},
             response_format={"type": "text", "mime_type": "application/json", "schema": schema},
             store=False,
-            timeout=10,
+            timeout=8,
         )
+        response = future.result(timeout=8)
         generated = json.loads(response.output_text or "{}")
         raw_questions = generated.get("questions", [])
         if not isinstance(raw_questions, list) or not raw_questions:
@@ -447,6 +452,10 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
         if not questions:
             raise ValueError("The model returned invalid questions")
         return {"name": str(generated.get("name", "New form")).strip()[:80] or "New form", "questions": questions, "source": "gemini"}
+    except FutureTimeout:
+        if future:
+            future.cancel()
+        return offline_form_draft(payload.prompt, payload.question_count)
     except HTTPException:
         raise
     except Exception:
@@ -481,6 +490,17 @@ def offline_form_draft(prompt: str, question_count: int) -> dict[str, Any]:
             ("What should we improve next?", "long_text", "", False, []),
             ("Would you recommend the product?", "yes_no", "", True, ["Yes", "No"]),
             ("What email can we reach you at?", "email", "Optional, if you’d like a reply.", False, []),
+        ]
+    elif any(word in text for word in ("person", "people", "profile", "about me", "about you", "individual")):
+        name = "About you"
+        questions = [
+            ("What should we call you?", "short_text", "Your preferred name is perfect.", True, []),
+            ("Which age range are you in?", "dropdown", "Choose the range that fits you best.", False, ["Under 18", "18–24", "25–34", "35–44", "45–54", "55 or older", "Prefer not to say"]),
+            ("Where are you based?", "short_text", "A city or region is enough.", False, []),
+            ("What best describes your current role?", "multiple_choice", "Choose the closest match.", False, ["Student", "Employed", "Self-employed", "Looking for work", "Other", "Prefer not to say"]),
+            ("What do you enjoy spending time on?", "long_text", "Share any hobbies or interests you like.", False, []),
+            ("How would you prefer to be contacted?", "dropdown", "Choose your preferred way to hear from us.", False, ["Email", "Phone", "Text message", "No follow-up"]),
+            ("What email address can we use?", "email", "Only if you would like us to follow up.", False, []),
         ]
     else:
         name = "Customer feedback"
