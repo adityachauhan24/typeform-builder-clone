@@ -1,111 +1,143 @@
-# Typeform Builder
+# Typeform Builder Clone
 
-A Typeform-inspired form creator with creator sign-up, a drag-and-drop question list, a full-screen respondent flow, and a response dashboard. Published forms are public and do not require sign-in.
+A Typeform-inspired form builder with creator accounts, ordered question editing, public one-question-at-a-time forms, and response summaries. Published forms can be filled without an account.
+
+## Demo account and sample data
+
+Use this demo creator to explore the app without signing up:
+
+- **Email:** `demo@typeform.local`
+- **Password:** `TypeformDemo123!`
+
+On an empty database, the first backend startup creates this account and seeds two **published** forms with five sample responses:
+
+| Form | Question types | Sample responses |
+| --- | --- | ---: |
+| Customer feedback | Rating, multiple choice, long text, email | 3 |
+| Event registration | Short text, dropdown, number, yes/no | 2 |
+
+After logging in with the demo account, open either form to edit it or view its sample responses. The public links for published forms do not require login. Seeding runs only when the database has no forms; existing form data is left in place. The demo credentials are for evaluation only—do not put real or sensitive responses in a shared demo deployment.
 
 ## Tech stack
 
 - **Frontend:** Next.js App Router, React, TypeScript
-- **Backend:** Python 3 with FastAPI
-- **Database:** SQLite (`sqlite3`) locally; Turso's hosted SQLite-compatible database for persistent cloud data
-- **Deployment:** Vercel Hobby for the Next.js frontend; Render Free for the FastAPI backend; Turso Free for the hosted SQLite-compatible database
+- **Backend:** Python, FastAPI, Pydantic
+- **Database:** SQLite locally; Turso hosted SQLite-compatible database for deployment
+- **AI form drafting:** Google Gemini API when `GEMINI_API_KEY` is configured; an offline draft fallback when it is not
+- **Hosting configuration:** Vercel frontend, Render API, and Turso database
 
 ## Run locally
 
-### 1. Start the API
+You need Python, Node.js/npm, and PowerShell. Run the API and frontend in separate terminals.
 
-From the repository root, create and activate a Python virtual environment, then install the backend dependencies:
+### 1. Backend
+
+From the repository root:
 
 ```powershell
 cd backend
 Copy-Item .env.example .env
-# Open .env and paste your Gemini key after GEMINI_API_KEY=
 py -m venv .venv
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-The API starts at `http://localhost:8000`. On first start it creates `backend/typeform.db`, a demo creator, and two published forms with sample responses. The API docs are available at `http://localhost:8000/docs`. Log in with `demo@typeform.local` / `TypeformDemo123!`, or create an account from the sign-up page. `GEMINI_API_KEY` is only needed for **Create with AI**; the model defaults to `gemini-3.5-flash-lite`. Keep the key in `backend/.env` locally and as a secret environment variable on the deployed backend. Never add it to frontend environment variables or commit it.
+The API is at `http://localhost:8000`; interactive API docs are at `http://localhost:8000/docs`. By default, the app creates `backend/typeform.db` and uses local SQLite. `GEMINI_API_KEY` is optional: set it in `backend/.env` to enable Gemini-powered form drafts. Never commit `.env` or expose the Gemini key in frontend variables.
 
-### 2. Start the frontend
+### 2. Frontend
 
-In another terminal:
+Open a second PowerShell terminal at the repository root:
 
 ```powershell
 cd frontend
-npm install
+Copy-Item .env.example .env.local
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend reads `NEXT_PUBLIC_API_URL` from the environment; the default is `http://localhost:8000/api`. Copy `.env.example` to `.env.local` only when you need to override that value.
+Open `http://localhost:3000`. The browser calls the same-origin `/api` path; Next.js rewrites those requests to `API_PROXY_TARGET` (set to `http://localhost:8000` in the example environment file). You can override that value when using a different local API address.
 
-To inspect the local database, open `backend/typeform.db` with DB Browser for SQLite or another SQLite viewer. The schema and seed data are initialized in `backend/main.py`.
+To inspect local data, open `backend/typeform.db` with DB Browser for SQLite. The table definitions, lightweight schema upgrades, and demo seeding logic live in `backend/main.py`.
 
 ## Architecture
 
 ```text
 Browser
-  └─ Next.js (dashboard, builder, results, public form)
-       └─ FastAPI JSON API
-            ├─ Local: SQLite file (`sqlite3`)
-            └─ Deployed: hosted SQLite-compatible Turso database
+  └─ Next.js frontend
+       └─ same-origin /api proxy
+            └─ FastAPI backend
+                 ├─ Local development: SQLite file
+                 └─ Hosted deployment: Turso database
 ```
 
-Creators can sign up and log in through FastAPI. Passwords are stored as salted PBKDF2 hashes; opaque sessions are stored hashed in SQLite and sent in an HttpOnly cookie. Forms belong to the signed-in creator. The builder saves the form name and ordered questions through the API. Publishing creates a slug and enables the public `/share/{slug}` route. Respondents submit answers without creator authentication. The API validates answers again and writes a response plus its answers in a single SQLite transaction. Results are read from the same database and can be exported as CSV.
+The frontend contains the landing page, creator workspace, form builder, results view, and public respondent flow. FastAPI owns authentication, validation, form operations, AI drafting, response storage, and summaries. In production, Vercel proxies `/api/*` to Render so the browser uses a first-party session cookie. The backend connects to Turso when `TURSO_DATABASE_URL` is set; otherwise it uses SQLite locally. Render is configured to require the remote database so temporary instance files are not treated as persistent production storage.
+
+Passwords are stored as salted PBKDF2 hashes. Session tokens are random, stored as hashes in the database, and sent to the browser in an HttpOnly cookie. The API validates respondent answers again before saving a response and its answers.
 
 ## Database schema
 
-- `users`: creator name, unique email, salted password hash, account creation time.
-- `sessions`: hashed session token, creator reference, expiration time.
-- `forms`: owner, form name, unique share slug, draft/published status, timestamps.
-- `questions`: ordered question definitions, type, help text, required flag, JSON-encoded options, and a multiple-choice selection setting; each question belongs to a form.
-- `responses`: one submitted response for a form and its submission time.
-- `answers`: submitted value plus a snapshot of the question title and order, so historic answers remain readable after questions are edited or removed.
+The database is SQLite-compatible. IDs are UUID strings; timestamps are UTC ISO 8601 strings. The schema is initialized in `backend/main.py`.
 
-Foreign keys cascade from forms to questions and responses, and from responses to answers. Answers keep a question ID as a stable lookup key but retain their own title/order snapshot.
+| Table | Main columns and constraints | Relationships / purpose |
+| --- | --- | --- |
+| `users` | `id` primary key, `email` unique and case-insensitive, `name`, `password_salt`, `password_hash`, `created_at` | Creator accounts. |
+| `sessions` | `token_hash` primary key, `user_id`, `expires_at` | Each session belongs to a user; deleting the user cascades to sessions. Raw session tokens are not stored. |
+| `forms` | `id` primary key, `owner_id`, `name`, unique nullable `slug`, `status` (`draft` or `published`), `created_at`, `updated_at` | Each form belongs to its creator. Deleting the owner cascades to forms. A published slug is used for its public link. |
+| `questions` | `id` primary key, `form_id`, `position`, `title`, `type`, `description`, `required`, JSON text `options`, `allow_multiple` | Ordered questions belong to a form; deleting a form cascades to its questions. |
+| `responses` | `id` primary key, `form_id`, `submitted_at` | One completed respondent submission for a form; deleting the form cascades to responses. |
+| `answers` | `id` primary key, `response_id`, `question_id`, `question_title`, `question_position`, JSON text `value` | Answers belong to a response. Question title and position are snapshots so historical responses remain readable if questions change or are deleted. `question_id` intentionally is not a foreign key. |
+
+Indexes support session lookup by user, question ordering by form, recent responses by form, and answer lookup by response. `backend/main.py` also contains small compatibility upgrades for older local databases.
 
 ## Main API routes
 
-| Method   | Route                          | Purpose                                       |
-| -------- | ------------------------------ | --------------------------------------------- |
-| `POST`   | `/api/auth/signup`             | Create a creator account and sign in          |
-| `POST`   | `/api/auth/login`              | Sign in and start a session                   |
-| `GET`    | `/api/auth/me`                 | Read the current signed-in creator            |
-| `POST`   | `/api/auth/logout`             | End the current session                       |
-| `GET`    | `/api/forms`                   | List forms and response counts                |
-| `POST`   | `/api/forms`                   | Create a draft                                |
-| `POST`   | `/api/ai/generate`             | Draft form questions with Gemini              |
-| `GET`    | `/api/forms/{id}`              | Read a form and its ordered questions         |
-| `PATCH`  | `/api/forms/{id}`              | Rename a form                                 |
-| `PUT`    | `/api/forms/{id}/questions`    | Save the full ordered question list           |
-| `POST`   | `/api/forms/{id}/duplicate`    | Copy a form without its responses             |
-| `DELETE` | `/api/forms/{id}`              | Delete a form and its data                    |
-| `POST`   | `/api/forms/{id}/publish`      | Publish and return a share slug               |
-| `POST`   | `/api/forms/{id}/unpublish`    | Return a form to draft status                 |
-| `GET`    | `/api/public/{slug}`           | Fetch a published form without authentication |
-| `POST`   | `/api/public/{slug}/responses` | Validate and save a public submission         |
-| `GET`    | `/api/forms/{id}/responses`    | List submissions for a form                   |
-| `GET`    | `/api/forms/{id}/stats`        | Return counts and answer summaries            |
-| `GET`    | `/api/responses/{id}`          | Read one complete response                    |
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | Health check |
+| `POST` | `/api/auth/signup` | Create an account and start a session |
+| `POST` | `/api/auth/login` | Sign in |
+| `GET` | `/api/auth/me` | Get the current creator |
+| `POST` | `/api/auth/logout` | End the current session |
+| `GET`, `POST` | `/api/forms` | List forms / create a draft |
+| `GET`, `PATCH`, `DELETE` | `/api/forms/{id}` | Read, rename, or delete a form |
+| `PUT` | `/api/forms/{id}/questions` | Save the ordered question list |
+| `POST` | `/api/forms/{id}/duplicate` | Duplicate a form without its responses |
+| `POST` | `/api/forms/{id}/publish` | Publish and create a share slug |
+| `POST` | `/api/forms/{id}/unpublish` | Return a form to draft status |
+| `POST` | `/api/ai/generate` | Draft questions from a prompt |
+| `GET` | `/api/public/{slug}` | Read a published form without signing in |
+| `POST` | `/api/public/{slug}/responses` | Validate and save a public response |
+| `GET` | `/api/forms/{id}/responses` | List a form's responses |
+| `GET` | `/api/forms/{id}/stats` | Read response totals and choice summaries |
+| `GET` | `/api/responses/{id}` | Read one complete response |
 
-## Deployment
+## Deployment configuration
 
-### Free deployment: Vercel + Render + hosted SQLite
+The repository includes `render.yaml` for the FastAPI web service. Configure the frontend project with `frontend` as its root directory. Keep credentials in the hosting provider's environment settings; do not commit them or put backend secrets in Vercel variables.
 
-The deployment configuration uses free tiers. It does not create paid compute or disks.
+### Render backend environment
 
-1. Create a free Turso account and a database. In the Turso dashboard, copy the database URL and create a database auth token. Keep both private; you will enter them directly into Render, never into GitHub or frontend variables.
-2. In Render, choose **New → Blueprint**, connect this GitHub repository, and deploy the `render.yaml` Blueprint on the **Free** plan. Enter `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, and the frontend origin when prompted. If the Vercel URL is not ready yet, use `http://localhost:3000` for the first deployment and update `FRONTEND_ORIGIN` after step 3. The backend refuses to start without the remote database settings, so a free Render filesystem is never mistaken for persistent storage.
-3. In Vercel, import this GitHub repository, set **Root Directory** to `frontend`, and add `API_PROXY_TARGET` with the Render service origin, for example `https://your-api.onrender.com`. The frontend proxies `/api/*` through its own domain so browser login cookies remain first-party. Deploy the frontend.
-4. Copy the final Vercel deployment origin (only the `https://...vercel.app` part) into Render's `FRONTEND_ORIGIN`. Add `GEMINI_API_KEY` as a Render secret if **Create with AI** should be enabled. The Gemini key is never needed by the browser.
+- `REQUIRE_REMOTE_DATABASE=true`
+- `TURSO_DATABASE_URL` and a **read/write** `TURSO_AUTH_TOKEN`
+- `FRONTEND_ORIGIN` set to the deployed frontend origin
+- `GEMINI_API_KEY` (optional; only needed for Gemini drafting)
+- `GEMINI_MODEL` (optional; defaults to `gemini-3.5-flash-lite`)
+- `SESSION_COOKIE_SAMESITE=none` and `SESSION_COOKIE_SECURE=true` for the hosted cross-origin proxy setup
 
-The browser talks to Next.js on Vercel, which calls FastAPI on Render. The Render service is free and may take about a minute to wake after 15 minutes without traffic. Its local files are temporary, so production form data lives in Turso, a hosted SQLite-compatible database. The app still uses Python's built-in SQLite database locally. Turso's current Free plan advertises $0/month and does not require a credit card; keep the database on that plan and leave paid upgrades/overages disabled. Vercel Hobby is also $0/month for personal projects, and Render's Free compute is $0/month within its usage limits. These are hobby/demo tiers with usage limits, not an uptime guarantee.
+The Render health-check route is `/api/health`. A free instance can sleep when idle, so its first request after inactivity may take noticeably longer to wake up.
+
+### Vercel frontend environment
+
+- Set **Root Directory** to `frontend`.
+- Set `API_PROXY_TARGET` to the Render service origin, for example `https://your-api.onrender.com` (no `/api` suffix).
+
+The Next.js rewrite forwards `/api/*` requests to the backend. After deployment, make sure Render's `FRONTEND_ORIGIN` matches the public Vercel site origin. Turso is the persistent production database; local SQLite files and Render's temporary filesystem are not production storage.
 
 ## Assumptions and scope
 
-- Creator signup and login are implemented; a demo account is seeded for reviewers.
-- Public respondent links work without sign-in; unpublished forms return `404`.
-- Choice questions are single-select. Validation is enforced in the browser and API.
-- Theme settings, logic jumps, integrations, payments, uploads, and team management are placeholders.
-- Seed forms are inserted only when the selected database has no forms.
-- The UI is an original implementation based on common Typeform interaction patterns; it does not use Typeform source code or private assets.
+- The demo creator and sample forms are intended for evaluation. They are seeded only into an empty database.
+- Respondents can submit published forms without creator authentication; drafts are not publicly available.
+- Supported question types are short text, long text, multiple choice, dropdown, email, number, yes/no, and rating. Choice questions are single-select by default.
+- Advanced branching, integrations, payments, uploads, and team collaboration are placeholders.
+- This is a Typeform-inspired independent implementation, not Typeform source code or an official Typeform product.

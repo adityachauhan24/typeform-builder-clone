@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import { Toast } from "./toast";
 
@@ -14,6 +14,25 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    api
+      .currentUser()
+      .then(() => {
+        if (!current) return;
+        const next = new URLSearchParams(window.location.search).get("next");
+        router.replace(
+          next?.startsWith("/") && !next.startsWith("//")
+            ? next
+            : "/workspace",
+        );
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [router]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

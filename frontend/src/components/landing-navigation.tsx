@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
 
 type MenuName = "Platform" | "Solutions" | "Resources";
 type MenuItem = {
@@ -268,8 +269,24 @@ function MenuLink({
 export function LandingNavigation() {
   const [activeMenu, setActiveMenu] = useState<MenuName | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    api
+      .currentUser()
+      .then(() => {
+        if (current) setSignedIn(true);
+      })
+      .catch(() => {
+        if (current) setSignedIn(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!activeMenu && !mobileOpen) return;
@@ -346,13 +363,21 @@ export function LandingNavigation() {
         </Link>
       </nav>
       <div className="marketing-account">
-        <Link href="/login">Log in</Link>
-        <Link className="sales-link" href="#pricing">
-          Contact sales
-        </Link>
-        <Link className="marketing-signup" href="/signup">
-          Sign up
-        </Link>
+        {signedIn ? (
+          <Link className="marketing-signup" href="/workspace">
+            Open workspace
+          </Link>
+        ) : (
+          <>
+            <Link href="/login">Log in</Link>
+            <Link className="sales-link" href="#pricing">
+              Contact sales
+            </Link>
+            <Link className="marketing-signup" href="/signup">
+              Sign up
+            </Link>
+          </>
+        )}
       </div>
       <button
         className="marketing-mobile-toggle"
@@ -457,12 +482,20 @@ export function LandingNavigation() {
           <Link href="#pricing" onClick={closeMenus}>
             Pricing
           </Link>
-          <Link href="/login" onClick={closeMenus}>
-            Log in
-          </Link>
-          <Link href="/signup" onClick={closeMenus}>
-            Sign up
-          </Link>
+          {signedIn ? (
+            <Link href="/workspace" onClick={closeMenus}>
+              Open workspace
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" onClick={closeMenus}>
+                Log in
+              </Link>
+              <Link href="/signup" onClick={closeMenus}>
+                Sign up
+              </Link>
+            </>
+          )}
         </div>
       )}
     </header>
