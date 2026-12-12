@@ -58,7 +58,7 @@ Creators can sign up and log in through FastAPI. Passwords are stored as salted 
 - `users`: creator name, unique email, salted password hash, account creation time.
 - `sessions`: hashed session token, creator reference, expiration time.
 - `forms`: owner, form name, unique share slug, draft/published status, timestamps.
-- `questions`: ordered question definitions, type, help text, required flag, and JSON-encoded options; each question belongs to a form.
+- `questions`: ordered question definitions, type, help text, required flag, JSON-encoded options, and a multiple-choice selection setting; each question belongs to a form.
 - `responses`: one submitted response for a form and its submission time.
 - `answers`: submitted value plus a snapshot of the question title and order, so historic answers remain readable after questions are edited or removed.
 

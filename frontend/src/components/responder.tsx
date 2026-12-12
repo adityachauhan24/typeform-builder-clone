@@ -5,13 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { Icon } from "./icon";
 import { api } from "@/lib/api";
-import type { Question } from "@/lib/types";
+import type { Answer, Question } from "@/lib/types";
 
 export type PublicForm = { id: string; name: string; slug: string; questions: Question[] };
 
 export function Responder({ slug, previewForm, onExit }: { slug?: string; previewForm?: PublicForm; onExit?: () => void }) {
   const [form, setForm] = useState<PublicForm | null>(null);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [index, setIndex] = useState(-1);
   const [direction, setDirection] = useState<"next" | "back">("next");
   const [error, setError] = useState("");
@@ -29,15 +29,16 @@ export function Responder({ slug, previewForm, onExit }: { slug?: string; previe
   }, [slug, previewForm]);
 
   const current = form && index >= 0 ? form.questions[index] : null;
-  const currentAnswer = current ? answers[current.id] || "" : "";
+  const currentAnswer: Answer = current ? answers[current.id] ?? "" : "";
 
   const advance = useCallback(async () => {
     if (!form || index < 0 || index >= form.questions.length || submitting) return;
     const question = form.questions[index];
-    const value = answers[question.id] || "";
+    const value = answers[question.id] ?? "";
     const validation = validate(question, value);
     if (validation) { setShowError(true); setError(validation); return; }
     setShowError(false);
+    setError("");
     setDirection("next");
     if (index < form.questions.length - 1) {
       setIndex(valueIndex => valueIndex + 1);
@@ -70,24 +71,27 @@ export function Responder({ slug, previewForm, onExit }: { slug?: string; previe
       const target = event.target as HTMLElement | null;
       const onTextarea = target?.tagName === "TEXTAREA";
       const onTextInput = target?.tagName === "INPUT";
+      const onSelect = target?.tagName === "SELECT";
       if (event.key === "ArrowLeft" && !onTextInput && !onTextarea) { event.preventDefault(); goBack(); return; }
-      if ((event.key === "ArrowRight" || event.key === "ArrowDown") && ["multiple_choice", "dropdown", "yes_no", "rating"].includes(current.type)) {
+      if (event.key === "ArrowDown" && ["multiple_choice", "dropdown", "yes_no", "rating"].includes(current.type)) {
         event.preventDefault();
-        const max = current.type === "rating" ? 5 : current.options.length;
+        const max = current.options.length;
         const next = (focusedOption + 1) % Math.max(1, max);
         setFocusedOption(next);
-        const choice = current.type === "rating" ? String(next + 1) : current.options[next];
-        setAnswers(value => ({ ...value, [current.id]: choice }));
+        const choice = current.options[next];
+        setAnswers(value => ({ ...value, [current.id]: current.type === "multiple_choice" && current.allowMultiple ? toggleSelection(value[current.id], choice) : choice }));
         return;
       }
       if (event.key === "ArrowUp" && ["multiple_choice", "dropdown", "yes_no", "rating"].includes(current.type)) {
         event.preventDefault();
-        const max = current.type === "rating" ? 5 : current.options.length;
+        const max = current.options.length;
         const next = (focusedOption - 1 + Math.max(1, max)) % Math.max(1, max);
         setFocusedOption(next);
-        setAnswers(value => ({ ...value, [current.id]: current.type === "rating" ? String(next + 1) : current.options[next] }));
+        const choice = current.options[next];
+        setAnswers(value => ({ ...value, [current.id]: current.type === "multiple_choice" && current.allowMultiple ? toggleSelection(value[current.id], choice) : choice }));
         return;
       }
+      if (event.key === "ArrowRight" && !onTextInput && !onTextarea && !onSelect) { event.preventDefault(); void advance(); return; }
       if (event.key === "Enter" && (!onTextarea || event.ctrlKey || event.metaKey)) { event.preventDefault(); void advance(); }
     }
     window.addEventListener("keydown", keyHandler);
@@ -112,7 +116,8 @@ export function Responder({ slug, previewForm, onExit }: { slug?: string; previe
       <div className="respondent-question-meta"><span className="response-question-number">{index + 1}<b> →</b></span><span className="response-total">{form.questions.length}</span>{current.required && <span className="response-required">* Required</span>}</div>
       <h1 className="respondent-question-title">{current.title}{current.required && <span>*</span>}</h1>
       {current.description && <p className="respondent-description">{current.description}</p>}
-      <div className="respondent-answer-area">{renderResponseInput(current, currentAnswer, value => setAnswers(items => ({ ...items, [current.id]: value })), inputRef, focusedOption, setFocusedOption)}</div>
+      {current.type === "multiple_choice" && current.allowMultiple && <p className="respondent-selection-hint">Select all that apply.</p>}
+      <div className="respondent-answer-area">{renderResponseInput(current, currentAnswer, value => setAnswers(items => ({ ...items, [current.id]: current.type === "multiple_choice" && current.allowMultiple ? toggleSelection(items[current.id], String(value)) : value })), inputRef, focusedOption, setFocusedOption)}</div>
       {showError && <div className="response-validation"><span>!</span>{error}</div>}
       <div className="respondent-next-row"><button className="respondent-primary" onClick={() => void advance()} disabled={submitting}>{submitting ? <><span className="tiny-spinner"/> Sending…</> : <>{index === form.questions.length - 1 ? "Submit" : "OK"}<span>↵</span></>}</button><span className="respondent-key-hint">press <kbd>Enter ↵</kbd></span></div>
       <button className="respondent-back" onClick={goBack} disabled={index === 0}><Icon name="back" size={15}/> Previous</button>
@@ -122,20 +127,33 @@ export function Responder({ slug, previewForm, onExit }: { slug?: string; previe
   </main>;
 }
 
-function validate(question: Question, value: string) {
-  if (question.required && !value.trim()) return "This question is required";
-  if (!value.trim()) return "";
-  if (question.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "That doesn't look like a valid email address";
-  if (question.type === "number" && !Number.isFinite(Number(value))) return "Please enter a valid number";
-  if (["multiple_choice", "dropdown", "yes_no", "rating"].includes(question.type) && !question.options.includes(value)) return "Please choose one of the options";
+function validate(question: Question, value: Answer) {
+  const empty = value === null || value === "" || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && value.length === 0);
+  if (question.required && empty) return "This question is required";
+  if (empty) return "";
+  if (question.type === "multiple_choice" && question.allowMultiple) {
+    if (!Array.isArray(value) || value.some(option => !question.options.includes(option)) || new Set(value).size !== value.length) return "Please choose valid options";
+    return "";
+  }
+  if (Array.isArray(value)) return "Please enter one answer";
+  const answer = String(value);
+  if (question.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answer)) return "That doesn't look like a valid email address";
+  if (question.type === "number" && !Number.isFinite(Number(answer))) return "Please enter a valid number";
+  if (["multiple_choice", "dropdown", "yes_no", "rating"].includes(question.type) && !question.options.includes(answer)) return "Please choose one of the options";
   return "";
 }
 
-function renderResponseInput(question: Question, value: string, onChange: (value: string) => void, inputRef: MutableRefObject<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null>, focusedOption: number, setFocusedOption: (index: number) => void) {
-  if (question.type === "multiple_choice" || question.type === "yes_no") return <div className="respondent-options">{question.options.map((option, index) => <button key={option + index} className={`respondent-option ${value === option ? "chosen" : ""} ${focusedOption === index ? "key-focused" : ""}`} onMouseEnter={() => setFocusedOption(index)} onClick={() => onChange(option)}><span className="respondent-option-key">{String.fromCharCode(65 + index)}</span><span>{option}</span><span className="respondent-option-check"><Icon name="check" size={15}/></span></button>)}</div>;
-  if (question.type === "rating") return <div className="respondent-rating"><div className="rating-scale">{question.options.map((option, index) => <button key={option + index} className={`${value === option ? "chosen" : ""} ${focusedOption === index ? "key-focused" : ""}`} onMouseEnter={() => setFocusedOption(index)} onClick={() => onChange(option)}>{option}</button>)}</div><div className="rating-ends"><span>Not at all</span><span>Very much</span></div></div>;
-  if (question.type === "dropdown") return <select className="respondent-select" value={value} onChange={event => onChange(event.target.value)} ref={node => { inputRef.current = node; }}><option value="" disabled>Choose an option…</option>{question.options.map((option, index) => <option key={option + index} value={option}>{option}</option>)}</select>;
-  if (question.type === "long_text") return <textarea ref={node => { inputRef.current = node; }} className="respondent-textarea" value={value} onChange={event => onChange(event.target.value)} placeholder="Type your answer here…" rows={4}/>;
+function toggleSelection(value: Answer, option: string): string[] {
+  const selected = Array.isArray(value) ? value : typeof value === "string" && value ? [value] : [];
+  return selected.includes(option) ? selected.filter(item => item !== option) : [...selected, option];
+}
+
+function renderResponseInput(question: Question, value: Answer, onChange: (value: Answer) => void, inputRef: MutableRefObject<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null>, focusedOption: number, setFocusedOption: (index: number) => void) {
+  const selectedOptions = Array.isArray(value) ? value : typeof value === "string" && value ? [value] : [];
+  if (question.type === "multiple_choice" || question.type === "yes_no") return <div className="respondent-options" role="group" aria-label={question.allowMultiple ? "Choose all that apply" : "Choose one option"}>{question.options.map((option, index) => <button type="button" key={option + index} aria-pressed={selectedOptions.includes(option)} className={`respondent-option ${selectedOptions.includes(option) ? "chosen" : ""} ${focusedOption === index ? "key-focused" : ""}`} onMouseEnter={() => setFocusedOption(index)} onClick={() => onChange(option)}><span className="respondent-option-key">{String.fromCharCode(65 + index)}</span><span>{option}</span><span className="respondent-option-check"><Icon name="check" size={15}/></span></button>)}</div>;
+  if (question.type === "rating") return <div className="respondent-rating"><div className="rating-scale">{question.options.map((option, index) => <button type="button" key={option + index} aria-pressed={value === option} className={`${value === option ? "chosen" : ""} ${focusedOption === index ? "key-focused" : ""}`} onMouseEnter={() => setFocusedOption(index)} onClick={() => onChange(option)}>{option}</button>)}</div><div className="rating-ends"><span>Not at all</span><span>Very much</span></div></div>;
+  if (question.type === "dropdown") return <select className="respondent-select" value={typeof value === "string" ? value : ""} onChange={event => onChange(event.target.value)} ref={node => { inputRef.current = node; }}><option value="" disabled>Choose an option…</option>{question.options.map((option, index) => <option key={option + index} value={option}>{option}</option>)}</select>;
+  if (question.type === "long_text") return <textarea ref={node => { inputRef.current = node; }} className="respondent-textarea" value={typeof value === "string" ? value : ""} onChange={event => onChange(event.target.value)} placeholder="Type your answer here…" rows={4}/>;
   const type = question.type === "email" ? "email" : question.type === "number" ? "number" : "text";
-  return <div className="respondent-text-wrap"><input ref={node => { inputRef.current = node; }} className="respondent-text-input" type={type} value={value} onChange={event => onChange(event.target.value)} placeholder={question.type === "email" ? "name@example.com" : question.type === "number" ? "Type a number…" : "Type your answer here…"}/><span className="input-underline"/></div>;
+  return <div className="respondent-text-wrap"><input ref={node => { inputRef.current = node; }} className="respondent-text-input" type={type} value={typeof value === "string" || typeof value === "number" ? String(value) : ""} onChange={event => onChange(event.target.value)} placeholder={question.type === "email" ? "name@example.com" : question.type === "number" ? "Type a number…" : "Type your answer here…"}/><span className="input-underline"/></div>;
 }

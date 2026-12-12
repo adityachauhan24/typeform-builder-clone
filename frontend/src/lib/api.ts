@@ -1,4 +1,4 @@
-import type { Form, Question, ResponseRecord } from "./types";
+import type { Answer, Form, Question, ResponseRecord } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -42,5 +42,5 @@ export const api = {
   submitResponse: (slug: string, answers: Record<string, unknown>) => request<{ id: string; submittedAt: string }>(`/public/${slug}/responses`, { method: "POST", body: JSON.stringify({ answers }) }),
   responses: (id: string) => request<ResponseRecord[]>(`/forms/${id}/responses`),
   stats: (id: string) => request<{ responseCount: number; questions: { questionId: string; title: string; type: string; count: number; counts: Record<string, number>; values: unknown[] }[] }>(`/forms/${id}/stats`),
-  response: (id: string) => request<{ id: string; submittedAt: string; answers: { questionId: string; question: string; type: string; value: unknown }[] }>(`/responses/${id}`),
+  response: (id: string) => request<{ id: string; formId: string; submittedAt: string; answers: { questionId: string; question: string; value: Answer }[] }>(`/responses/${id}`),
 };

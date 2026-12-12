@@ -16,6 +16,7 @@ export type Question = {
   description: string;
   required: boolean;
   options: string[];
+  allowMultiple: boolean;
 };
 
 export type Form = {
@@ -29,7 +30,7 @@ export type Form = {
   questions: Question[];
 };
 
-export type Answer = string | number | null;
+export type Answer = string | number | string[] | null;
 export type ResponseRecord = {
   id: string;
   submittedAt: string;
@@ -66,5 +67,6 @@ export const newQuestion = (type: QuestionType = "short_text"): Question => ({
   type,
   description: "",
   required: true,
+  allowMultiple: false,
   options: type === "yes_no" ? ["Yes", "No"] : type === "rating" ? ["1", "2", "3", "4", "5"] : type === "multiple_choice" || type === "dropdown" ? ["Option 1", "Option 2", "Option 3"] : [],
 });

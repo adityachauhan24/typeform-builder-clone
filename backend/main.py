@@ -5,6 +5,7 @@ import os
 import re
 import hashlib
 import hmac
+import math
 import secrets
 import sqlite3
 import time
@@ -120,7 +121,8 @@ def init_db() -> None:
             type TEXT NOT NULL,
             description TEXT NOT NULL DEFAULT '',
             required INTEGER NOT NULL DEFAULT 0,
-            options TEXT NOT NULL DEFAULT '[]'
+            options TEXT NOT NULL DEFAULT '[]',
+            allow_multiple INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS questions_form_position ON questions(form_id, position);
         CREATE TABLE IF NOT EXISTS responses (
@@ -139,6 +141,9 @@ def init_db() -> None:
         );
         CREATE INDEX IF NOT EXISTS answers_response ON answers(response_id);
         """)
+        question_columns = {row["name"] for row in db.execute("PRAGMA table_info(questions)")}
+        if "allow_multiple" not in question_columns:
+            db.execute("ALTER TABLE questions ADD COLUMN allow_multiple INTEGER NOT NULL DEFAULT 0")
         form_columns = {row["name"] for row in db.execute("PRAGMA table_info(forms)")}
         if "owner_id" not in form_columns:
             db.execute("ALTER TABLE forms ADD COLUMN owner_id TEXT REFERENCES users(id) ON DELETE CASCADE")
@@ -213,7 +218,7 @@ def seed(db: Any, owner_id: str) -> None:
         for position, (title, kind, description, required, options) in enumerate(item["questions"]):
             question_id = uid()
             question_ids.append(question_id)
-            db.execute("INSERT INTO questions VALUES(?,?,?,?,?,?,?,?)", (question_id, form_id, position, title, kind, description, int(required), json.dumps(options)))
+            db.execute("INSERT INTO questions (id,form_id,position,title,type,description,required,options,allow_multiple) VALUES(?,?,?,?,?,?,?,?,?)", (question_id, form_id, position, title, kind, description, int(required), json.dumps(options), 0))
         for row in item["responses"]:
             response_id = uid()
             db.execute("INSERT INTO responses VALUES(?,?,?)", (response_id, form_id, timestamp))
@@ -257,6 +262,7 @@ def question_json(row: DatabaseRow) -> dict[str, Any]:
     return {
         "id": row["id"], "position": row["position"], "title": row["title"], "type": row["type"],
         "description": row["description"], "required": bool(row["required"]), "options": json.loads(row["options"]),
+        "allowMultiple": bool(row["allow_multiple"]),
     }
 
 
@@ -382,8 +388,9 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
                         "description": {"type": "string"},
                         "required": {"type": "boolean"},
                         "options": {"type": "array", "items": {"type": "string"}},
+                        "allowMultiple": {"type": "boolean"},
                     },
-                    "required": ["title", "type", "description", "required", "options"],
+                    "required": ["title", "type", "description", "required", "options", "allowMultiple"],
                 },
             },
         },
@@ -393,6 +400,7 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
         "Create a concise, welcoming Typeform-style questionnaire from the creator's request. "
         f"Return exactly {payload.question_count} useful questions. Keep wording clear and neutral. "
         "Use only the provided question types. Choice, dropdown, yes/no, and rating questions must include useful options. "
+        "For multiple-choice questions, set allowMultiple only when selecting more than one answer would be useful. "
         "For yes/no use exactly Yes and No. For rating use 1 through 5. Do not include an introduction as a question. "
         f"Creator request: {payload.prompt.strip()}"
     )
@@ -434,6 +442,7 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
                 "description": str(item.get("description", "")).strip()[:300],
                 "required": bool(item.get("required", True)),
                 "options": options,
+                "allowMultiple": kind == "multiple_choice" and bool(item.get("allowMultiple", False)),
             })
         if not questions:
             raise ValueError("The model returned invalid questions")
@@ -487,11 +496,22 @@ def replace_questions(form_id: str, payload: QuestionList, creator: dict[str, st
             options = item.get("options", [])
             if not isinstance(options, list):
                 options = []
+            if kind in {"multiple_choice", "dropdown", "yes_no", "rating"}:
+                if len(options) < 2:
+                    raise HTTPException(422, f"Add at least two answer options for: {title}")
+                options = [str(option).strip()[:100] for option in options]
+                if any(not option for option in options):
+                    raise HTTPException(422, f"Answer options cannot be empty for: {title}")
+                if len({option.casefold() for option in options}) != len(options):
+                    raise HTTPException(422, f"Answer options must be unique for: {title}")
+            else:
+                options = []
+            allow_multiple = kind == "multiple_choice" and bool(item.get("allowMultiple", False))
             cleaned.append((str(item.get("id") or uid()), form_id, len(cleaned), title, kind,
-                            str(item.get("description", "")), int(bool(item.get("required", False))), json.dumps(options)))
+                            str(item.get("description", ""))[:500], int(bool(item.get("required", False))), json.dumps(options), int(allow_multiple)))
         db.execute("DELETE FROM questions WHERE form_id=?", (form_id,))
         for record in cleaned:
-            db.execute("INSERT INTO questions VALUES(?,?,?,?,?,?,?,?)", record)
+            db.execute("INSERT INTO questions (id,form_id,position,title,type,description,required,options,allow_multiple) VALUES(?,?,?,?,?,?,?,?,?)", record)
         db.execute("UPDATE forms SET updated_at=? WHERE id=?", (now(), form_id))
         return form_json(db, find_form(db, form_id, creator["id"]))
 
@@ -503,7 +523,7 @@ def duplicate_form(form_id: str, creator: dict[str, str] = Depends(require_user)
         new_id, timestamp = uid(), now()
         db.execute("INSERT INTO forms (id,owner_id,name,slug,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)", (new_id, creator["id"], source["name"] + " copy", None, "draft", timestamp, timestamp))
         for question in db.execute("SELECT * FROM questions WHERE form_id=? ORDER BY position", (form_id,)):
-            db.execute("INSERT INTO questions VALUES(?,?,?,?,?,?,?,?)", (uid(), new_id, question["position"], question["title"], question["type"], question["description"], question["required"], question["options"]))
+            db.execute("INSERT INTO questions (id,form_id,position,title,type,description,required,options,allow_multiple) VALUES(?,?,?,?,?,?,?,?,?)", (uid(), new_id, question["position"], question["title"], question["type"], question["description"], question["required"], question["options"], question["allow_multiple"]))
         return form_json(db, find_form(db, new_id, creator["id"]))
 
 
@@ -545,21 +565,27 @@ def public_form(slug: str) -> dict[str, Any]:
 
 
 def validate_answer(question: dict[str, Any], value: Any) -> None:
-    if question["required"] and (value is None or value == ""):
+    empty = value is None or value == "" or (isinstance(value, str) and not value.strip()) or (isinstance(value, list) and not value)
+    if question["required"] and empty:
         raise HTTPException(422, f"{question['title']} is required")
-    if value in (None, ""):
+    if empty:
         return
     kind = question["type"]
     if kind == "email" and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", str(value)):
         raise HTTPException(422, f"Enter a valid email for: {question['title']}")
     if kind == "number":
         try:
-            float(value)
+            if not math.isfinite(float(value)):
+                raise ValueError
         except (ValueError, TypeError):
             raise HTTPException(422, f"Enter a number for: {question['title']}")
-    if kind in {"multiple_choice", "dropdown", "yes_no", "rating"}:
+    if kind == "multiple_choice" and question.get("allowMultiple"):
+        options = [str(option) for option in question["options"]]
+        if not isinstance(value, list) or any(str(item) not in options for item in value) or len({str(item) for item in value}) != len(value):
+            raise HTTPException(422, f"Choose valid options for: {question['title']}")
+    elif kind in {"multiple_choice", "dropdown", "yes_no", "rating"}:
         options = question["options"]
-        if options and str(value) not in [str(option) for option in options]:
+        if isinstance(value, list) or str(value) not in [str(option) for option in options]:
             raise HTTPException(422, f"Choose one of the listed options for: {question['title']}")
 
 
@@ -601,11 +627,13 @@ def form_stats(form_id: str, creator: dict[str, str] = Depends(require_user)) ->
         total = db.execute("SELECT COUNT(*) FROM responses WHERE form_id=?", (form_id,)).fetchone()[0]
         stats = []
         for question in questions:
-            values = [value for row in db.execute("SELECT a.value FROM answers a JOIN responses r ON r.id=a.response_id WHERE r.form_id=? AND a.question_id=?", (form_id, question["id"])) if (value := json.loads(row[0])) not in (None, "")]
+            values = [value for row in db.execute("SELECT a.value FROM answers a JOIN responses r ON r.id=a.response_id WHERE r.form_id=? AND a.question_id=?", (form_id, question["id"])) if (value := json.loads(row[0])) not in (None, "") and not (isinstance(value, list) and not value)]
             counts: dict[str, int] = {}
             if question["type"] in {"multiple_choice", "dropdown", "yes_no", "rating"}:
                 for value in values:
-                    counts[str(value)] = counts.get(str(value), 0) + 1
+                    choices = value if question["type"] == "multiple_choice" and question["allow_multiple"] and isinstance(value, list) else [value]
+                    for choice in choices:
+                        counts[str(choice)] = counts.get(str(choice), 0) + 1
             stats.append({"questionId": question["id"], "title": question["title"], "type": question["type"], "count": len(values), "counts": counts, "values": values})
         return {"formId": form["id"], "responseCount": total, "questions": stats}
 

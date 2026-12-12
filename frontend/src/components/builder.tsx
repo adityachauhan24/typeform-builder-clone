@@ -28,19 +28,42 @@ export function Builder({ formId }: { formId: string }) {
   const [justCopied, setJustCopied] = useState(false);
   const firstSave = useRef(true);
   const saveTimer = useRef<number | null>(null);
+  const latestQuestions = useRef<Question[]>(questions);
+  const loadedForm = useRef(false);
+  const pendingSave = useRef<Promise<Form> | null>(null);
+  latestQuestions.current = questions;
 
   const notify = useCallback((message: string) => setToast(message), []);
   const selected = useMemo(() => questions.find(q => q.id === selectedId) || questions[0] || null, [questions, selectedId]);
   const previewForm = useMemo(() => form ? { id: form.id, name: form.name, slug: form.slug || "", questions } : undefined, [form, questions]);
 
   useEffect(() => {
+    loadedForm.current = false;
+    firstSave.current = true;
+    setLoading(true);
     api.getForm(formId).then(data => {
       setForm(data);
       setQuestions(data.questions);
+      latestQuestions.current = data.questions;
+      loadedForm.current = true;
       setSelectedId(data.questions[0]?.id || "");
       setLoading(false);
     }).catch(e => { notify(e instanceof Error ? e.message : "Could not load this form"); setLoading(false); });
   }, [formId, notify]);
+
+  const saveQuestionsNow = useCallback(async (items: Question[]) => {
+    if (pendingSave.current) await pendingSave.current.catch(() => undefined);
+    const request = api.saveQuestions(formId, items);
+    pendingSave.current = request;
+    try { return await request; }
+    finally { if (pendingSave.current === request) pendingSave.current = null; }
+  }, [formId]);
+
+  useEffect(() => () => {
+    const hasDebouncedChanges = saveTimer.current !== null;
+    if (saveTimer.current !== null) { window.clearTimeout(saveTimer.current); saveTimer.current = null; }
+    if (loadedForm.current && hasDebouncedChanges) void saveQuestionsNow(latestQuestions.current).catch(() => undefined);
+  }, [formId, saveQuestionsNow]);
 
   useEffect(() => {
     if (loading) return;
@@ -48,11 +71,14 @@ export function Builder({ formId }: { formId: string }) {
     setSaveState("saving");
     const timer = window.setTimeout(() => {
       saveTimer.current = null;
-      api.saveQuestions(formId, questions).then(() => setSaveState("saved")).catch(() => setSaveState("error"));
+      saveQuestionsNow(questions).then(() => setSaveState("saved")).catch(e => {
+        setSaveState("error");
+        notify(e instanceof Error ? e.message : "Could not save these questions");
+      });
     }, 650);
     saveTimer.current = timer;
     return () => window.clearTimeout(timer);
-  }, [questions, formId, loading]);
+  }, [questions, formId, loading, notify, saveQuestionsNow]);
 
   function updateQuestion(id: string, patch: Partial<Question>) {
     setQuestions(items => items.map(question => question.id === id ? { ...question, ...patch } : question));
@@ -94,9 +120,18 @@ export function Builder({ formId }: { formId: string }) {
 
   async function publish() {
     try {
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      if (form?.status === "published") {
+        if (saveTimer.current !== null) { window.clearTimeout(saveTimer.current); saveTimer.current = null; }
+        await saveQuestionsNow(questions);
+        const draft = await api.unpublishForm(formId);
+        setForm(draft);
+        setShowPublish(false);
+        notify("Form unpublished");
+        return;
+      }
+      if (saveTimer.current !== null) { window.clearTimeout(saveTimer.current); saveTimer.current = null; }
       setSaveState("saving");
-      await api.saveQuestions(formId, questions);
+      await saveQuestionsNow(questions);
       setSaveState("saved");
       const published = await api.publishForm(formId);
       setForm(published);
@@ -116,7 +151,7 @@ export function Builder({ formId }: { formId: string }) {
 
   return <AppShell>
     <div className="builder-page page-enter">
-      <div className="builder-topbar"><Link className="back-link" href="/workspace"><Icon name="back" size={17}/> <span>My forms</span></Link><span className="topbar-slash">/</span><input className="builder-name-input" defaultValue={form.name} key={form.name} aria-label="Form name" onBlur={e => rename(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/><span className="save-indicator"><i className={saveState}/>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Save failed" : "Saved"}</span><div className="topbar-actions"><Link className="button button-quiet topbar-results" href={`/forms/${form.id}/results`}><Icon name="chart" size={16}/> Results <span className="result-count">{form.responseCount}</span></Link><button className="button button-secondary" onClick={() => setShowPreview(true)}><Icon name="eye" size={16}/> Preview</button><button className="button button-primary" onClick={publish}>{form.status === "published" ? "Published" : "Publish"}<Icon name="arrow" size={15}/></button></div></div>
+      <div className="builder-topbar"><Link className="back-link" href="/workspace"><Icon name="back" size={17}/> <span>My forms</span></Link><span className="topbar-slash">/</span><input className="builder-name-input" defaultValue={form.name} key={form.name} aria-label="Form name" onBlur={e => rename(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/><span className="save-indicator"><i className={saveState}/>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Save failed" : "Saved"}</span><div className="topbar-actions"><Link className="button button-quiet topbar-results" href={`/forms/${form.id}/results`}><Icon name="chart" size={16}/> Results <span className="result-count">{form.responseCount}</span></Link><button className="button button-secondary" onClick={() => setShowPreview(true)}><Icon name="eye" size={16}/> Preview</button><button className="button button-primary" onClick={publish}>{form.status === "published" ? "Unpublish" : "Publish"}<Icon name={form.status === "published" ? "close" : "arrow"} size={15}/></button></div></div>
       <div className="builder-tabs"><button className={`builder-tab ${builderTab === "content" ? "active" : ""}`} onClick={() => setBuilderTab("content")}><Icon name="forms" size={15}/> Content</button><button className={`builder-tab ${builderTab === "workflow" ? "active" : ""}`} onClick={() => setBuilderTab("workflow")}><Icon name="automation" size={15}/> Workflow</button><button className={`builder-tab ${builderTab === "connect" ? "active" : ""}`} onClick={() => setBuilderTab("connect")}><Icon name="template" size={15}/> Connect</button><button className={`builder-tab ${builderTab === "share" ? "active" : ""}`} onClick={() => setBuilderTab("share")}><Icon name="link" size={15}/> Share</button><Link className="builder-tab" href={`/forms/${form.id}/results`}><Icon name="chart" size={15}/> Results {form.responseCount > 0 && <span className="tab-count">{form.responseCount}</span>}</Link><div className="builder-tabs-spacer"/><button className="tab-quiet" onClick={() => notify("Your form settings are ready to customize.")}><Icon name="settings" size={16}/> Settings</button><button className="icon-button" aria-label="More settings" onClick={() => notify("More form settings coming soon")}><Icon name="more"/></button></div>
 
       {builderTab === "content" && <div className="builder-workspace">
@@ -137,7 +172,7 @@ export function Builder({ formId }: { formId: string }) {
 
         <aside className="builder-settings"><div className="settings-tabs"><button className={settingsTab === "question" ? "active" : ""} onClick={() => setSettingsTab("question")}>Question</button><button className={settingsTab === "design" ? "active" : ""} onClick={() => setSettingsTab("design")}>Design <span className="new-badge">NEW</span></button></div>
           {settingsTab === "question" ? selected ? <div className="settings-content"><div className="settings-section"><label className="settings-label" htmlFor="question-type">Question type</label><div className="type-select-wrap"><span className="type-select-icon">{QUESTION_ICONS[selected.type]}</span><select id="question-type" value={selected.type} onChange={e => { const type = e.target.value as QuestionType; updateQuestion(selected.id, { type, options: type === "yes_no" ? ["Yes", "No"] : type === "rating" ? ["1", "2", "3", "4", "5"] : type === "multiple_choice" || type === "dropdown" ? ["Option 1", "Option 2", "Option 3"] : [] }); }}>{questionTypes.map(type => <option key={type} value={type}>{QUESTION_LABELS[type]}</option>)}</select><Icon name="chevron" size={15}/></div></div>
-            {(selected.type === "multiple_choice" || selected.type === "dropdown" || selected.type === "yes_no" || selected.type === "rating") && <div className="settings-section"><div className="settings-section-title"><label className="settings-label">Answer options</label><button className="inline-add" onClick={() => updateQuestion(selected.id, { options: [...selected.options, `Option ${selected.options.length + 1}`] })}>+ Add option</button></div><div className="settings-options">{selected.options.map((option, index) => <div className="settings-option" key={`${index}-${option}`}><span className="option-grip">⠿</span><span className="settings-option-num">{index + 1}</span><input value={option} onChange={e => updateQuestion(selected.id, { options: selected.options.map((item, i) => i === index ? e.target.value : item) })} aria-label={`Option ${index + 1}`}/>{selected.type !== "yes_no" && selected.type !== "rating" && <button aria-label="Remove option" onClick={() => updateQuestion(selected.id, { options: selected.options.filter((_, i) => i !== index) })}><Icon name="close" size={14}/></button>}</div>)}</div>{selected.type === "multiple_choice" && <label className="checkbox-line"><input type="checkbox"/> Allow multiple selection</label>}</div>}
+            {(selected.type === "multiple_choice" || selected.type === "dropdown" || selected.type === "yes_no" || selected.type === "rating") && <div className="settings-section"><div className="settings-section-title"><label className="settings-label">Answer options</label>{(selected.type === "multiple_choice" || selected.type === "dropdown") && <button className="inline-add" onClick={() => updateQuestion(selected.id, { options: [...selected.options, `Option ${selected.options.length + 1}`] })}>+ Add option</button>}</div><div className="settings-options">{selected.options.map((option, index) => <div className="settings-option" key={`${index}-${option}`}><span className="option-grip">⠿</span><span className="settings-option-num">{index + 1}</span><input value={option} onChange={e => updateQuestion(selected.id, { options: selected.options.map((item, i) => i === index ? e.target.value : item) })} aria-label={`Option ${index + 1}`}/>{(selected.type === "multiple_choice" || selected.type === "dropdown") && <button aria-label="Remove option" title={selected.options.length <= 2 ? "Keep at least two options" : "Remove option"} disabled={selected.options.length <= 2} onClick={() => updateQuestion(selected.id, { options: selected.options.filter((_, i) => i !== index) })}><Icon name="close" size={14}/></button>}</div>)}</div>{selected.type === "multiple_choice" && <label className="checkbox-line"><input type="checkbox" checked={selected.allowMultiple} onChange={e => updateQuestion(selected.id, { allowMultiple: e.target.checked })}/> Allow multiple selections</label>}</div>}
             <div className="settings-section"><label className="settings-label" htmlFor="question-description">Description <span className="optional-label">OPTIONAL</span></label><textarea id="question-description" className="settings-textarea" value={selected.description} onChange={e => updateQuestion(selected.id, { description: e.target.value })} placeholder="Add some context to your question" rows={3}/></div>
             <div className="settings-divider"/><div className="required-setting"><div><b>Required</b><small>People must answer this question</small></div><button className={`toggle-switch ${selected.required ? "on" : ""}`} aria-label="Toggle required" onClick={() => updateQuestion(selected.id, { required: !selected.required })}><i/></button></div><button className="settings-more" onClick={() => notify("More question settings are coming soon")}><span>More settings</span><Icon name="chevron" size={15}/></button>
           </div> : <div className="settings-empty"><div className="empty-icon"><Icon name="forms"/></div><b>Select a question</b><p>Click a question in your form to edit its settings.</p></div>
@@ -193,7 +228,7 @@ function SharePanel({ form, copied, onCopy, onPublish, onComingSoon }: { form: F
   const shareUrl = form.slug && typeof window !== "undefined" ? `${window.location.origin}/share/${form.slug}` : "";
   return <section className="builder-feature-page share-feature-page">
     <div className="builder-feature-heading"><span className="eyebrow">SHARE</span><h1>{form.status === "published" ? "Your form is live" : "Ready to go live?"}</h1><p>Share one link and let people answer your form from any device.</p></div>
-    <article className="share-link-card"><div className="share-link-card-icon"><Icon name="link" size={22}/></div><div className="share-link-card-copy"><small>YOUR FORM LINK</small><b>{shareUrl || "Publish your form to get a shareable link"}</b></div>{form.status === "published" ? <button className="button button-primary" onClick={onCopy}>{copied ? <Icon name="check" size={15}/> : <Icon name="copy" size={15}/>} {copied ? "Copied" : "Copy link"}</button> : <button className="button button-primary" onClick={onPublish}>Publish form <Icon name="arrow" size={15}/></button>}</article>
+    <article className="share-link-card"><div className="share-link-card-icon"><Icon name="link" size={22}/></div><div className="share-link-card-copy"><small>YOUR FORM LINK</small><b>{shareUrl || "Publish your form to get a shareable link"}</b></div>{form.status === "published" ? <><button className="button button-secondary" onClick={onPublish}>Unpublish</button><button className="button button-primary" onClick={onCopy}>{copied ? <Icon name="check" size={15}/> : <Icon name="copy" size={15}/>} {copied ? "Copied" : "Copy link"}</button></> : <button className="button button-primary" onClick={onPublish}>Publish form <Icon name="arrow" size={15}/></button>}</article>
     <div className="share-options-grid"><article><span className="share-option-icon">▦</span><h2>QR code</h2><p>Let people open your form by scanning a code.</p><button onClick={onComingSoon}>Coming soon</button></article><article><span className="share-option-icon">&lt;/&gt;</span><h2>Embed</h2><p>Add your form to a website or landing page.</p><button onClick={onComingSoon}>Coming soon</button></article></div>
     {form.status === "published" && <div className="share-live-link"><Link href={`/share/${form.slug}`} target="_blank"><Icon name="external" size={15}/> Open your public form</Link><span>Anyone with the link can respond.</span></div>}
   </section>;
