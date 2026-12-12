@@ -39,7 +39,7 @@ export const api = {
   listForms: () => request<Form[]>("/forms"),
   getForm: (id: string) => request<Form>(`/forms/${id}`),
   createForm: (name = "Untitled form") => request<Form>("/forms", { method: "POST", body: JSON.stringify({ name }) }),
-  generateForm: (prompt: string, questionCount: number) => request<{ name: string; questions: Omit<Question, "id" | "position">[] }>("/ai/generate", { method: "POST", body: JSON.stringify({ prompt, question_count: questionCount }) }),
+  generateForm: (prompt: string, questionCount: number) => request<{ name: string; questions: Omit<Question, "id" | "position">[]; source?: "gemini" | "offline" }>("/ai/generate", { method: "POST", body: JSON.stringify({ prompt, question_count: questionCount }) }),
   renameForm: (id: string, name: string) => request<Form>(`/forms/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
   saveQuestions: (id: string, questions: Form["questions"]) => request<Form>(`/forms/${id}/questions`, { method: "PUT", body: JSON.stringify({ questions }) }),
   duplicateForm: (id: string) => request<Form>(`/forms/${id}/duplicate`, { method: "POST" }),

@@ -446,11 +446,71 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
             })
         if not questions:
             raise ValueError("The model returned invalid questions")
-        return {"name": str(generated.get("name", "New form")).strip()[:80] or "New form", "questions": questions}
+        return {"name": str(generated.get("name", "New form")).strip()[:80] or "New form", "questions": questions, "source": "gemini"}
     except HTTPException:
         raise
     except Exception as exc:
+        if type(exc).__name__ in {"APIConnectionError", "ConnectError", "ConnectTimeout", "ReadTimeout", "TimeoutError"}:
+            return offline_form_draft(payload.prompt, payload.question_count)
         raise HTTPException(502, "Gemini could not draft this form. Try a shorter or clearer description.") from exc
+
+
+def offline_form_draft(prompt: str, question_count: int) -> dict[str, Any]:
+    """Keep AI-assisted form creation usable when the Gemini endpoint is unreachable."""
+    text = prompt.casefold()
+    if any(word in text for word in ("event", "registration", "conference", "workshop")):
+        name = "Event registration"
+        questions = [
+            ("What is your full name?", "short_text", "So we know how to address you.", True, []),
+            ("What email should we use for event updates?", "email", "We’ll only use this for event information.", True, []),
+            ("Which session are you most interested in?", "multiple_choice", "Choose the session you’d most like to attend.", True, ["Opening talk", "Hands-on workshop", "Panel discussion"]),
+            ("How many people are you registering?", "number", "Include yourself in the count.", True, []),
+            ("Do you have any accessibility requests?", "long_text", "Share anything that would help us prepare.", False, []),
+            ("Would you like to receive future event news?", "yes_no", "You can change this preference later.", False, ["Yes", "No"]),
+            ("How did you hear about this event?", "dropdown", "", False, ["A colleague", "Social media", "Email", "Other"]),
+            ("How excited are you to attend?", "rating", "", False, ["1", "2", "3", "4", "5"]),
+        ]
+    elif any(word in text for word in ("product", "app", "software", "website")):
+        name = "Product feedback"
+        questions = [
+            ("What is your name?", "short_text", "", False, []),
+            ("How would you rate your experience?", "rating", "1 is poor and 5 is excellent.", True, ["1", "2", "3", "4", "5"]),
+            ("What were you trying to accomplish?", "long_text", "A little context helps us understand your feedback.", True, []),
+            ("Which part of the product did you use most?", "multiple_choice", "Choose the closest match.", True, ["Getting started", "Main features", "Reports", "Something else"]),
+            ("How easy was it to find what you needed?", "rating", "", True, ["1", "2", "3", "4", "5"]),
+            ("What should we improve next?", "long_text", "", False, []),
+            ("Would you recommend the product?", "yes_no", "", True, ["Yes", "No"]),
+            ("What email can we reach you at?", "email", "Optional, if you’d like a reply.", False, []),
+        ]
+    else:
+        name = "Customer feedback"
+        questions = [
+            ("What is your name?", "short_text", "", False, []),
+            ("How would you rate your overall experience?", "rating", "1 is poor and 5 is excellent.", True, ["1", "2", "3", "4", "5"]),
+            ("What did you enjoy most?", "long_text", "Tell us a little more.", True, []),
+            ("What could we improve?", "long_text", "", False, []),
+            ("Would you recommend us to a friend?", "yes_no", "", True, ["Yes", "No"]),
+            ("What matters most to you?", "multiple_choice", "Choose the best match.", False, ["Quality", "Service", "Value", "Convenience"]),
+            ("How often do you visit?", "dropdown", "", False, ["First time", "Monthly", "Weekly", "More often"]),
+            ("What email can we contact you at?", "email", "Optional, if you’d like a reply.", False, []),
+        ]
+    extra_questions = [
+        ("Is there anything else we should know?", "long_text", "", False, []),
+        ("Would you like us to follow up with you?", "yes_no", "", False, ["Yes", "No"]),
+        ("What email should we use for a follow-up?", "email", "", False, []),
+        ("How would you rate the overall experience?", "rating", "", False, ["1", "2", "3", "4", "5"]),
+    ]
+    while len(questions) < question_count:
+        extra = extra_questions[(len(questions) - 8) % len(extra_questions)]
+        questions.append(extra)
+    return {
+        "name": name,
+        "questions": [
+            {"title": title, "type": kind, "description": description, "required": required, "options": options, "allowMultiple": False}
+            for title, kind, description, required, options in questions[:question_count]
+        ],
+        "source": "offline",
+    }
 
 
 @app.get("/api/forms")

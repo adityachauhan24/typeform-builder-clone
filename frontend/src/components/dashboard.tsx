@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "./app-shell";
 import { Icon } from "./icon";
@@ -9,6 +10,7 @@ import { api } from "@/lib/api";
 import type { Form } from "@/lib/types";
 
 export function Dashboard() {
+  const router = useRouter();
   const [forms, setForms] = useState<Form[]>([]);
   const [query, setQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
@@ -66,7 +68,7 @@ export function Dashboard() {
     setBusy(true);
     try {
       const form = await api.createForm(newName.trim() || "Untitled form");
-      window.location.href = `/forms/${form.id}`;
+      router.push(`/forms/${form.id}`);
     } catch (e) { notify(e instanceof Error ? e.message : "Could not create form."); setBusy(false); }
   }
 
@@ -79,7 +81,8 @@ export function Dashboard() {
       created = await api.createForm(generated.name || "New form");
       const questions = generated.questions.map((question, position) => ({ id: crypto.randomUUID(), position, ...question }));
       await api.saveQuestions(created.id, questions);
-      window.location.href = `/forms/${created.id}`;
+      if (generated.source === "offline") sessionStorage.setItem("typeform:ai-draft-note", "Gemini couldn’t connect, so a local question draft was created. Review it before publishing.");
+      router.push(`/forms/${created.id}`);
     } catch (e) {
       if (created) await api.deleteForm(created.id).catch(() => undefined);
       notify(e instanceof Error ? e.message : "Could not draft your form with Gemini.");

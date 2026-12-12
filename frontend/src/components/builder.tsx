@@ -48,6 +48,11 @@ export function Builder({ formId }: { formId: string }) {
       loadedForm.current = true;
       setSelectedId(data.questions[0]?.id || "");
       setLoading(false);
+      const aiDraftNote = sessionStorage.getItem("typeform:ai-draft-note");
+      if (aiDraftNote) {
+        sessionStorage.removeItem("typeform:ai-draft-note");
+        notify(aiDraftNote);
+      }
     }).catch(e => { notify(e instanceof Error ? e.message : "Could not load this form"); setLoading(false); });
   }, [formId, notify]);
 
