@@ -15,7 +15,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [creator, setCreator] = useState<Creator | null>(null);
   const [forms, setForms] = useState<Form[]>([]);
-  const [ready, setReady] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -28,13 +27,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     api.currentUser().then(user => {
       if (!current) return;
       setCreator(user);
-      setReady(true);
       api.listForms().then(items => {
         if (current) setForms(items);
       }).catch(() => { /* Keep the workspace shell usable while forms are unavailable. */ });
     }).catch(() => {
       if (!current) return;
-      setReady(true);
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     });
     return () => { current = false; };
@@ -60,10 +57,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     setNotice(`${label} is coming soon.`);
   }
 
-  if (!ready || !creator) return <div className="app-auth-loading"><span className="loader-orb"/><span>Opening your workspace…</span></div>;
-
-  const initials = creator.name.split(/\s+/).map(part => part[0]).slice(0, 2).join("").toUpperCase();
-  const workspaceHandle = creator.email.split("@")[0] || creator.name;
+  // Render the workspace shell immediately during route transitions. The API
+  // still verifies the session and redirects unauthenticated visitors to login.
+  const shellCreator = creator ?? { id: "pending", name: "Aditya Chauhan", email: "" };
+  const initials = shellCreator.name.split(/\s+/).map(part => part[0]).slice(0, 2).join("").toUpperCase();
+  const workspaceHandle = shellCreator.email.split("@")[0] || shellCreator.name;
 
   return <div className="app-frame">
     <header className="global-topbar">
@@ -71,10 +69,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link className="app-brand" href="/workspace" aria-label="Typeform workspace"><span className="brand-mark"><span/><span/><span/></span></Link>
         <div className="workspace-switch-wrap">
           <button className="top-workspace-switch" onClick={() => { setWorkspaceOpen(open => !open); setProfileOpen(false); }} aria-expanded={workspaceOpen}>
-            <span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span>{workspaceHandle}</span><Icon name="chevron" size={14}/>
+          <span className="top-workspace-avatar">{shellCreator.name.slice(0, 1).toUpperCase()}</span><span>{workspaceHandle}</span><Icon name="chevron" size={14}/>
           </button>
           {workspaceOpen && <div className="workspace-switch-menu">
-            <b>Workspaces</b><span className="workspace-current-option"><span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span><strong>{workspaceHandle}</strong><small>Personal workspace</small></span><Icon name="check" size={16}/></span>
+            <b>Workspaces</b><span className="workspace-current-option"><span className="top-workspace-avatar">{shellCreator.name.slice(0, 1).toUpperCase()}</span><span><strong>{workspaceHandle}</strong><small>Personal workspace</small></span><Icon name="check" size={16}/></span>
             <button onClick={() => placeholder("Creating a workspace")}>＋ Create a workspace</button>
           </div>}
         </div>
@@ -89,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {profileOpen && <>
         <button className="profile-menu-scrim" aria-label="Close account menu" onClick={() => setProfileOpen(false)}/>
         <div className="profile-menu">
-          <div className="profile-menu-person"><span className="global-avatar">{initials}</span><span><b>{creator.name}</b><small>{creator.email}</small></span></div>
+          <div className="profile-menu-person"><span className="global-avatar">{initials}</span><span><b>{shellCreator.name}</b><small>{shellCreator.email}</small></span></div>
           <div className="profile-menu-section"><b>ACCOUNT</b><button onClick={() => placeholder("Account settings")}>Account settings</button></div>
           <div className="profile-menu-section"><b>RESOURCES</b>{["Support", "Help center", "Community", "Apps & Integrations", "What’s New"].map(label => <button key={label} onClick={() => placeholder(label)}>{label}</button>)}</div>
           <button className="profile-menu-link" onClick={() => placeholder("Refer friends")}>Refer friends, get rewards</button>
