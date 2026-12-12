@@ -2,12 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "./app-shell";
 import { Icon } from "./icon";
 import { Toast } from "./toast";
 import { api } from "@/lib/api";
 import type { Form } from "@/lib/types";
+
+type AiMessage = {
+  id: string;
+  role: "assistant" | "user";
+  text: string;
+  details?: string;
+  formId?: string;
+  questionCount?: number;
+  offline?: boolean;
+  undone?: boolean;
+};
 
 export function Dashboard() {
   const router = useRouter();
@@ -28,7 +39,11 @@ export function Dashboard() {
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiQuestionCount, setAiQuestionCount] = useState(5);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiExpanded, setAiExpanded] = useState(false);
+  const [aiMenuOpen, setAiMenuOpen] = useState(false);
+  const [aiMessages, setAiMessages] = useState<AiMessage[]>([{ id: "welcome", role: "assistant", text: "What would you like help with, Aditya? I can help you build a feedback form or set up an automation." }]);
   const [newName, setNewName] = useState("");
+  const aiChatRef = useRef<HTMLDivElement>(null);
 
   const notify = useCallback((message: string) => setToast(message), []);
   const refresh = useCallback(async () => {
@@ -39,6 +54,10 @@ export function Dashboard() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useEffect(() => {
+    aiChatRef.current?.scrollTo({ top: aiChatRef.current.scrollHeight, behavior: "smooth" });
+  }, [aiMessages, aiBusy, showAi]);
 
   useEffect(() => {
     const openAi = (event: Event) => {
@@ -74,20 +93,37 @@ export function Dashboard() {
 
   async function createFormWithAi() {
     if (aiPrompt.trim().length < 8) { notify("Tell Gemini a little more about the form you need."); return; }
+    const prompt = aiPrompt.trim();
+    setAiMessages(items => [...items, { id: crypto.randomUUID(), role: "user", text: prompt }]);
+    setAiPrompt("");
     setAiBusy(true);
     let created: Form | undefined;
     try {
-      const generated = await api.generateForm(aiPrompt.trim(), aiQuestionCount);
+      const generated = await api.generateForm(prompt, aiQuestionCount);
       created = await api.createForm(generated.name || "New form");
       const questions = generated.questions.map((question, position) => ({ id: crypto.randomUUID(), position, ...question }));
-      await api.saveQuestions(created.id, questions);
-      if (generated.source === "offline") sessionStorage.setItem("typeform:ai-draft-note", "Gemini couldn’t connect, so a local question draft was created. Review it before publishing.");
-      router.push(`/forms/${created.id}`);
+      const saved = await api.saveQuestions(created.id, questions);
+      setForms(items => [saved, ...items.filter(item => item.id !== saved.id)]);
+      setAiMessages(items => [...items, {
+        id: crypto.randomUUID(), role: "assistant",
+        text: `Your ${saved.name.toLowerCase()} form is ready as a draft.`,
+        details: `Added ${saved.questions.length} questions based on your idea. You can review and edit each question before sharing.`,
+        formId: saved.id, questionCount: saved.questions.length, offline: generated.source === "offline",
+      }]);
     } catch (e) {
       if (created) await api.deleteForm(created.id).catch(() => undefined);
-      notify(e instanceof Error ? e.message : "Could not draft your form with Gemini.");
+      setAiMessages(items => [...items, { id: crypto.randomUUID(), role: "assistant", text: e instanceof Error ? e.message : "I couldn’t finish that draft. Please try again." }]);
+    } finally {
       setAiBusy(false);
     }
+  }
+
+  async function undoAiDraft(messageId: string, formId: string) {
+    try {
+      await api.deleteForm(formId);
+      setForms(items => items.filter(item => item.id !== formId));
+      setAiMessages(items => items.map(item => item.id === messageId ? { ...item, undone: true } : item));
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not remove this draft."); }
   }
 
   async function handleDuplicate(form: Form) {
@@ -180,7 +216,36 @@ export function Dashboard() {
       </div> : <div className="workspace-form-grid">{loading ? <div className="workspace-loading"><span/><span/><span/></div> : visibleForms.length ? visibleForms.map((form, index) => <article className="workspace-grid-card" key={form.id}><div className="workspace-grid-card-top"><Link className={`workspace-form-icon workspace-icon-${index % 4}`} href={`/forms/${form.id}`} aria-label={`Open ${form.name}`}><span>{form.name.slice(0, 1).toUpperCase()}</span></Link><details className="row-menu"><summary aria-label="Form actions"><Icon name="more"/></summary><div className="menu-popover"><Link href={`/forms/${form.id}`}><Icon name="forms" size={15}/> Edit form</Link><Link href={`/forms/${form.id}/results`}><Icon name="chart" size={15}/> View results</Link><button onClick={() => copyLink(form)}><Icon name="link" size={15}/> Copy link</button><button onClick={() => togglePublish(form)}><Icon name={form.status === "published" ? "close" : "check"} size={15}/>{form.status === "published" ? "Unpublish" : "Publish"}</button><button onClick={() => openRename(form)}><Icon name="forms" size={15}/> Rename</button><button onClick={() => handleDuplicate(form)}><Icon name="copy" size={15}/> Duplicate</button><button className="danger-item" onClick={() => openDelete(form)}><Icon name="trash" size={15}/> Delete</button></div></details></div><Link className="workspace-grid-title" href={`/forms/${form.id}`}>{form.name}</Link><span className={`workspace-status ${form.status}`}><i/>{form.status === "published" ? "Published" : "Draft"}</span><div className="workspace-grid-meta"><span>{form.responseCount} responses</span><span>{formatDate(form.updatedAt)}</span></div></article>) : <div className="empty-forms"><b>{query ? "No forms found" : "Your workspace is ready"}</b><p>Create your first form.</p><button className="workspace-new-form" onClick={() => { setNewName(""); setShowCreate(true); }}><Icon name="plus" size={16}/> Create form</button></div>}</div>}
       {forms.length > 0 && <div className="workspace-table-footer">{visibleForms.length} forms <span>·</span> {forms.reduce((count, form) => count + form.responseCount, 0)} responses</div>}
       {showCreate && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowCreate(false); }}><div className="modal-card create-modal"><button className="modal-close" onClick={() => setShowCreate(false)}><Icon name="close"/></button><span className="modal-icon"><Icon name="sparkle"/></span><h2>Let&apos;s make a form</h2><p>Give it a name. You can always change it later.</p><label className="field-label" htmlFor="new-form-name">Form name</label><input id="new-form-name" className="text-field" autoFocus placeholder="e.g. Customer feedback" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") createForm(); }}/><div className="modal-actions"><button className="button button-quiet" onClick={() => setShowCreate(false)}>Cancel</button><button className="button button-primary" disabled={busy} onClick={createForm}>{busy ? "Creating…" : "Create form"}<Icon name="arrow" size={16}/></button></div></div></div>}
-      {showAi && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !aiBusy) setShowAi(false); }}><div className="modal-card ai-modal"><button className="modal-close" disabled={aiBusy} onClick={() => setShowAi(false)}><Icon name="close"/></button><span className="modal-icon"><Icon name="sparkle"/></span><div className="eyebrow">GEMINI AI</div><h2>What should your form be about?</h2><p>Describe the people you want to ask and what you want to learn. You can edit every question afterward.</p><label className="field-label" htmlFor="ai-form-prompt">Your idea</label><textarea id="ai-form-prompt" className="text-field ai-prompt" autoFocus maxLength={1800} placeholder="For example: A short feedback form for people who recently bought handmade candles. Ask about scent, packaging, and what we could improve." value={aiPrompt} onChange={e => setAiPrompt(e.target.value)}/><div className="ai-modal-settings"><label className="field-label" htmlFor="ai-question-count">Number of questions</label><select id="ai-question-count" className="text-field ai-count" value={aiQuestionCount} onChange={e => setAiQuestionCount(Number(e.target.value))}>{[2,3,4,5,6,7,8,9,10,11,12].map(count => <option key={count} value={count}>{count} questions</option>)}</select></div><div className="ai-privacy-note">Your prompt is sent to Google Gemini to draft the questions. The API key stays on the backend.</div><div className="modal-actions"><button className="button button-quiet" disabled={aiBusy} onClick={() => setShowAi(false)}>Cancel</button><button className="button button-primary" disabled={aiBusy || aiPrompt.trim().length < 8} onClick={createFormWithAi}>{aiBusy ? "Drafting your form…" : "Generate form"}<Icon name="sparkle" size={15}/></button></div></div></div>}
+      {showAi && <aside className={`typeform-ai-panel${aiExpanded ? " is-expanded" : ""}`} aria-label="Typeform AI">
+        <header className="typeform-ai-header">
+          <div className="typeform-ai-title"><Icon name="sparkle" size={21}/><strong>Typeform AI</strong></div>
+          <div className="typeform-ai-tools">
+            <button aria-label="More options" onClick={() => setAiMenuOpen(open => !open)}><Icon name="more" size={19}/></button>
+            <button aria-label={aiExpanded ? "Shrink Typeform AI" : "Expand Typeform AI"} onClick={() => setAiExpanded(value => !value)}><Icon name="external" size={18}/></button>
+            <button aria-label="Close Typeform AI" onClick={() => setShowAi(false)}><Icon name="close" size={18}/></button>
+            {aiMenuOpen && <div className="typeform-ai-menu"><button onClick={() => { setAiMessages([{ id: "welcome", role: "assistant", text: "What would you like help with, Aditya? I can help you build a feedback form or set up an automation." }]); setAiMenuOpen(false); }}>New chat</button><button onClick={() => setAiMenuOpen(false)}>Close menu</button></div>}
+          </div>
+        </header>
+        <div className="typeform-ai-messages" ref={aiChatRef}>
+          {aiMessages.map(message => message.role === "user"
+            ? <div className="typeform-ai-user-message" key={message.id}>{message.text}</div>
+            : <div className="typeform-ai-assistant-message" key={message.id}>
+                <div className="typeform-ai-bubble">{message.text}</div>
+                {message.formId && <div className="typeform-ai-result">
+                  {message.undone ? <p>This draft was removed.</p> : <>
+                    <div className="typeform-ai-result-check"><Icon name="check" size={18}/><span>{message.details}</span></div>
+                    {message.offline && <p className="typeform-ai-offline">Gemini couldn’t connect, so this editable draft was made locally.</p>}
+                    <div className="typeform-ai-result-actions"><button onClick={() => { setShowAi(false); router.push(`/forms/${message.formId}`); }}>View details</button><button onClick={() => undoAiDraft(message.id, message.formId!)}>Undo</button></div>
+                  </>}
+                </div>}
+              </div>)}
+          {aiBusy && <div className="typeform-ai-thinking"><span/><span/><span/> Thinking…</div>}
+        </div>
+        <form className="typeform-ai-composer" onSubmit={event => { event.preventDefault(); void createFormWithAi(); }}>
+          <textarea aria-label="Ask Typeform AI" placeholder="Ask Typeform AI" value={aiPrompt} onChange={event => setAiPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void createFormWithAi(); } }} maxLength={1800}/>
+          <div className="typeform-ai-composer-tools"><button type="button" aria-label="Voice input" onClick={() => notify("Voice input is coming soon.")}><Icon name="mic" size={19}/></button><button type="button" aria-label="Add attachment" onClick={() => notify("Attachments are coming soon.")}><Icon name="plus" size={19}/></button><button type="button" aria-label="More composer options" onClick={() => notify("More AI tools are coming soon.")}><Icon name="more" size={19}/></button><button className="typeform-ai-send" aria-label="Send message" disabled={aiBusy || aiPrompt.trim().length < 8}><Icon name="send" size={18}/></button></div>
+        </form>
+      </aside>}
       {manageForm && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !manageBusy) setManageForm(null); }}><section className="modal-card manage-form-modal" role="dialog" aria-modal="true" aria-labelledby="manage-form-title"><button className="modal-close" disabled={manageBusy} onClick={() => setManageForm(null)} aria-label="Close dialog"><Icon name="close"/></button>{manageForm.action === "rename" ? <><span className="modal-icon"><Icon name="forms"/></span><h2 id="manage-form-title">Rename your form</h2><p>Choose a name that makes this form easy to find in your workspace.</p><label className="field-label" htmlFor="rename-form-name">Form name</label><input id="rename-form-name" className="text-field" autoFocus maxLength={120} value={renameValue} onChange={event => setRenameValue(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void saveRename(); } }} /><div className="modal-actions"><button className="button button-quiet" disabled={manageBusy} onClick={() => setManageForm(null)}>Cancel</button><button className="button button-primary" disabled={manageBusy || !renameValue.trim()} onClick={() => void saveRename()}>{manageBusy ? "Saving…" : "Save name"}<Icon name="arrow" size={15}/></button></div></> : <><span className="modal-icon danger-modal-icon"><Icon name="trash"/></span><h2 id="manage-form-title">Delete “{manageForm.form.name}”?</h2><p>This permanently removes the form and its {manageForm.form.responseCount} {manageForm.form.responseCount === 1 ? "response" : "responses"}.</p><div className="modal-actions"><button className="button button-quiet" disabled={manageBusy} onClick={() => setManageForm(null)}>Keep form</button><button className="button button-danger" disabled={manageBusy} onClick={() => void confirmDelete()}>{manageBusy ? "Deleting…" : "Delete form"}<Icon name="trash" size={15}/></button></div></>}</section></div>}
       {toast && <Toast message={toast} onClose={() => setToast("")}/>} 
     </div>

@@ -44,8 +44,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.dispatchEvent(new CustomEvent("typeform:search", { detail: { query: searchText } }));
   }, [searchText]);
 
-  function openAi() {
-    window.dispatchEvent(new CustomEvent("typeform:open-ai"));
+  function openAi(prompt = "") {
+    window.dispatchEvent(new CustomEvent("typeform:open-ai", { detail: { prompt } }));
   }
 
   function createForm() {
@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link className="sidebar-workspace-item active" href="/workspace"><span>My workspace</span><small>{forms.length}</small></Link>
         <div className="sidebar-bottom workspace-sidebar-bottom">
           <div className="response-limit"><span>Responses collected</span><div className="response-limit-track"><i style={{ width: `${Math.min(100, responseCount * 10)}%` }}/></div><span>{responseCount} / 10</span><button onClick={() => placeholder("Increasing the response limit")}>Increase response limit</button></div>
-          <form className="ask-ai-sidebar" onSubmit={event => { event.preventDefault(); openAi(); }}><button type="button" aria-label="Voice input" onClick={() => placeholder("Voice input")}><Icon name="mic" size={18}/></button><input placeholder="Ask Typeform AI" aria-label="Ask Typeform AI" onFocus={openAi}/><button type="submit" aria-label="Ask AI"><Icon name="send" size={18}/></button></form>
+          <form className="ask-ai-sidebar" onSubmit={event => { event.preventDefault(); openAi(); }}><button type="button" aria-label="Voice input" onClick={() => placeholder("Voice input")}><Icon name="mic" size={18}/></button><button className="ask-ai-launch" type="button" onClick={() => openAi()}>Ask Typeform AI</button><button type="submit" aria-label="Ask AI"><Icon name="send" size={18}/></button></form>
         </div>
       </aside>
       <main className="app-main">{children}</main>

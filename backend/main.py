@@ -371,7 +371,7 @@ def logout(request: Request, response: Response) -> dict[str, bool]:
 def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        raise HTTPException(503, "AI setup is not finished yet. Add GEMINI_API_KEY to the backend environment first.")
+        return offline_form_draft(payload.prompt, payload.question_count)
 
     allowed_types = sorted(QUESTION_TYPES)
     schema = {
@@ -414,7 +414,7 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
             generation_config={"thinking_level": thinking_level},
             response_format={"type": "text", "mime_type": "application/json", "schema": schema},
             store=False,
-            timeout=45,
+            timeout=10,
         )
         generated = json.loads(response.output_text or "{}")
         raw_questions = generated.get("questions", [])
@@ -449,10 +449,10 @@ def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Dep
         return {"name": str(generated.get("name", "New form")).strip()[:80] or "New form", "questions": questions, "source": "gemini"}
     except HTTPException:
         raise
-    except Exception as exc:
-        if type(exc).__name__ in {"APIConnectionError", "ConnectError", "ConnectTimeout", "ReadTimeout", "TimeoutError"}:
-            return offline_form_draft(payload.prompt, payload.question_count)
-        raise HTTPException(502, "Gemini could not draft this form. Try a shorter or clearer description.") from exc
+    except Exception:
+        # Keep this flow responsive if Gemini is offline, rejects a key/model,
+        # or returns a response that cannot be used as a form draft.
+        return offline_form_draft(payload.prompt, payload.question_count)
 
 
 def offline_form_draft(prompt: str, question_count: int) -> dict[str, Any]:
