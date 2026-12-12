@@ -4,15 +4,23 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...init,
       headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
       credentials: "include",
       cache: "no-store",
+      signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("The API took too long to respond. Check that FastAPI is running and try again.");
+    }
     throw new Error("Can't reach the API. Make sure the FastAPI server is running.");
+  } finally {
+    clearTimeout(timeout);
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

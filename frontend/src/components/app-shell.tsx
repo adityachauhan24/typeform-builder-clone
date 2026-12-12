@@ -25,13 +25,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let current = true;
-    api.currentUser().then(async user => {
+    api.currentUser().then(user => {
       if (!current) return;
       setCreator(user);
-      try { setForms(await api.listForms()); } catch { /* Keep the workspace shell usable during API hiccups. */ }
+      setReady(true);
+      api.listForms().then(items => {
+        if (current) setForms(items);
+      }).catch(() => { /* Keep the workspace shell usable while forms are unavailable. */ });
     }).catch(() => {
-      if (current) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-    }).finally(() => { if (current) setReady(true); });
+      if (!current) return;
+      setReady(true);
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    });
     return () => { current = false; };
   }, [pathname, router]);
 

@@ -22,8 +22,10 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
     try {
       if (mode === "signup") await api.signup(name, email, password);
       else await api.login(email, password);
+      // Confirm the browser accepted the session cookie before leaving the auth page.
+      await api.currentUser();
       const next = new URLSearchParams(window.location.search).get("next");
-      router.push(next?.startsWith("/") && !next.startsWith("//") ? next : "/workspace");
+      router.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/workspace");
     } catch (e) {
       setError(e instanceof Error ? e.message : "We couldn’t sign you in. Try again.");
       setBusy(false);
