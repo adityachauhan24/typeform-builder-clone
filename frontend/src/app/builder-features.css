@@ -1,0 +1,52 @@
+.builder-tabs{gap:18px}
+.builder-tabs .builder-tab{height:100%;font-size:11px}
+.builder-tabs .builder-tab:not(.active):hover{color:#514a57}
+.builder-tabs .builder-tab.active:after{height:3px}
+.builder-feature-page{min-height:calc(100vh - 170px);overflow:auto;padding:47px clamp(22px,6vw,86px) 58px;background:#f8f7f9}
+.builder-feature-heading{max-width:760px;margin:0 auto 27px}
+.builder-feature-heading h1{margin:8px 0;color:#2d2931;font:600 30px/1.2 Manrope,sans-serif;letter-spacing:-.8px}
+.builder-feature-heading p{margin:0;color:#817b86;font-size:13px}
+.builder-feature-note{max-width:760px;display:flex;align-items:center;gap:11px;margin:24px auto 0;padding:15px 17px;border:1px solid #e8e1f1;border-radius:9px;background:#fff;color:#827b87;font-size:11px}
+.builder-feature-note>svg{flex:none;color:#7959de}
+.builder-feature-note b{color:#4d4652}
+.workflow-map{max-width:760px;margin:0 auto;padding:23px 26px 27px;border:1px solid #e8e5eb;border-radius:12px;background:#fff;box-shadow:0 4px 18px #302b4408}
+.workflow-start-node,.workflow-end-node{display:flex;align-items:center;gap:12px;width:max-content;min-width:230px;padding:11px 14px;border:1px solid #e7e3eb;border-radius:8px;background:#faf9fb}
+.workflow-start-node>span,.workflow-end-node>span{height:31px;width:31px;display:grid;place-items:center;border-radius:8px;background:#eee9ff;color:#7555dc;font-size:13px}
+.workflow-end-node>span{background:#fff0e3;color:#c17f37}
+.workflow-start-node>div,.workflow-end-node>div{display:grid;gap:4px}
+.workflow-start-node b,.workflow-end-node b{font-size:11px;color:#403a44}
+.workflow-start-node small,.workflow-end-node small{font-size:9px;color:#98919d}
+.workflow-connector{display:block;height:22px;width:1px;margin-left:29px;border-left:1px dashed #c8c1d0}
+.workflow-question-node{position:relative;display:flex;align-items:center;gap:12px;min-height:60px;margin-bottom:22px;padding:10px 12px;border:1px solid #e6e2e9;border-radius:8px;background:#fff}
+.workflow-node-number{height:27px;width:27px;flex:none;display:grid;place-items:center;border-radius:50%;background:#f0edfa;color:#6d55c4;font:600 10px Manrope}
+.workflow-node-copy{display:grid;gap:4px;min-width:0;flex:1}
+.workflow-node-copy small{font-size:8px;text-transform:uppercase;letter-spacing:.07em;color:#908897}
+.workflow-node-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3d3741;font-size:11px;font-weight:600}
+.workflow-question-node>button{height:29px;display:flex;align-items:center;gap:5px;padding:0 8px;border:1px solid #e5e1e8;border-radius:6px;background:#fff;color:#746d79;font-size:9px;white-space:nowrap}
+.workflow-question-node>button:hover{border-color:#c8b9e6;color:#7658d4}
+.workflow-question-node>.workflow-connector{position:absolute;left:0;top:100%;margin:0 0 0 25px}
+.workflow-end-node{margin-top:0}
+.integration-card-grid{max-width:760px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:0 auto}
+.integration-card{min-height:175px;padding:19px;border:1px solid #e7e3ea;border-radius:10px;background:white}
+.integration-card>span{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#f0edfa;color:#6550b7;font:700 15px Manrope}
+.integration-card:nth-child(2)>span{background:#fff0e7;color:#b96d3c}.integration-card:nth-child(3)>span{background:#e8f3ef;color:#298169}.integration-card:nth-child(4)>span{background:#edf1f8;color:#55729a}
+.integration-card h2{margin:13px 0 5px;font:600 14px Manrope;color:#37313a}
+.integration-card p{min-height:28px;margin:0 0 12px;color:#88818c;font-size:10px;line-height:1.5}
+.integration-card>button{display:flex;align-items:center;gap:6px;padding:0;border:0;background:transparent;color:#6550b7;font-size:10px;font-weight:600}
+.integration-card>button:hover{color:#402d98}
+.share-link-card{max-width:760px;display:flex;align-items:center;gap:14px;margin:0 auto;padding:18px;border:1px solid #e6e2e9;border-radius:10px;background:white}
+.share-link-card-icon{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:10px;background:#f0edfa;color:#7558dc}
+.share-link-card-copy{min-width:0;display:grid;gap:6px;flex:1}
+.share-link-card-copy small{color:#918a96;font-size:8px;font-weight:700;letter-spacing:.09em}
+.share-link-card-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4b4550;font-size:11px;font-weight:500}
+.share-link-card>.button{height:36px;flex:none;font-size:10px}
+.share-options-grid{max-width:760px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:14px auto 0}
+.share-options-grid article{padding:18px;border:1px solid #e7e3ea;border-radius:10px;background:white}
+.share-option-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#f2eff8;color:#7156d4;font-size:13px;font-weight:600}
+.share-options-grid h2{margin:11px 0 5px;color:#423c46;font:600 13px Manrope}
+.share-options-grid p{margin:0 0 12px;color:#8d8691;font-size:10px}
+.share-options-grid button{padding:5px 8px;border:1px solid #e8e4eb;border-radius:5px;background:#faf9fb;color:#88818c;font-size:9px}
+.share-live-link{max-width:760px;display:flex;align-items:center;justify-content:space-between;margin:17px auto 0;padding:0 2px;color:#8c8590;font-size:10px}
+.share-live-link a{display:flex;align-items:center;gap:6px;color:#7054d2;font-weight:600}
+.share-live-link a:hover{text-decoration:underline}
+@media(max-width:700px){.builder-tabs{gap:12px;overflow-x:auto}.builder-tabs .builder-tab{flex:none;font-size:9px}.builder-feature-page{min-height:calc(100vh - 153px);padding:28px 14px 38px}.builder-feature-heading h1{font-size:24px}.workflow-map{padding:15px 12px}.workflow-question-node{gap:8px;padding:9px}.workflow-question-node>button{font-size:0;width:29px;justify-content:center;padding:0}.workflow-question-node>button svg{width:14px}.integration-card-grid,.share-options-grid{grid-template-columns:1fr}.share-link-card{gap:10px;padding:12px}.share-link-card-icon{width:34px;height:34px}.share-link-card>.button{padding:0 9px;font-size:9px}.share-live-link{align-items:flex-start;gap:8px;flex-direction:column}}

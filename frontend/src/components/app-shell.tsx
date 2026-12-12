@@ -1,30 +1,119 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { api } from "@/lib/api";
+import type { Form } from "@/lib/types";
 import { Icon } from "./icon";
+
+type Creator = { id: string; name: string; email: string };
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const active = pathname.startsWith("/forms") ? "forms" : "home";
-  return <div className="app-layout">
-    <aside className="sidebar">
-      <Link className="brand" href="/"><span className="brand-mark"><span/><span/><span/></span><span>typeform</span><span className="brand-beta">BETA</span></Link>
-      <button className="workspace-select"><span className="workspace-avatar">A</span><span className="workspace-copy"><b>Aditya&apos;s workspace</b><small>Free plan</small></span><Icon name="chevron" size={15}/></button>
-      <div className="sidebar-label">WORKSPACE</div>
-      <nav className="side-nav">
-        <Link className={active === "home" ? "active" : ""} href="/"><Icon name="grid"/> Overview</Link>
-        <Link className={active === "forms" ? "active" : ""} href="/"><Icon name="forms"/> Forms <span className="nav-count">All</span></Link>
-        <button onClick={() => window.alert("Template gallery is coming soon.")}><Icon name="template"/> Templates <span className="nav-soon">Soon</span></button>
-        <button onClick={() => window.alert("Integrations are coming soon.")}><Icon name="sparkle"/> Integrations <span className="nav-soon">Soon</span></button>
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="plan-card"><div className="plan-card-icon"><Icon name="sparkle" size={16}/></div><b>Make more with Typeform</b><p>Upgrade your workspace to unlock more responses.</p><button onClick={() => window.alert("Plans are coming soon.")}>Explore plans <Icon name="arrow" size={14}/></button></div>
-        <button className="side-help" onClick={() => window.alert("Help center coming soon.")}><Icon name="help"/> Help center</button>
-        <button className="profile-row"><span className="profile-avatar">AC</span><span><b>Aditya Chauhan</b><small>Personal workspace</small></span><Icon name="more" size={17}/></button>
+  const router = useRouter();
+  const [creator, setCreator] = useState<Creator | null>(null);
+  const [forms, setForms] = useState<Form[]>([]);
+  const [ready, setReady] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const active = pathname.startsWith("/forms") || pathname.startsWith("/workspace") ? "forms" : "home";
+  const responseCount = forms.reduce((total, form) => total + form.responseCount, 0);
+
+  useEffect(() => {
+    let current = true;
+    api.currentUser().then(async user => {
+      if (!current) return;
+      setCreator(user);
+      try { setForms(await api.listForms()); } catch { /* Keep the workspace shell usable during API hiccups. */ }
+    }).catch(() => {
+      if (current) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }).finally(() => { if (current) setReady(true); });
+    return () => { current = false; };
+  }, [pathname, router]);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("typeform:search", { detail: { query: searchText } }));
+  }, [searchText]);
+
+  function openAi() {
+    window.dispatchEvent(new CustomEvent("typeform:open-ai"));
+  }
+
+  function createForm() {
+    window.dispatchEvent(new CustomEvent("typeform:create-form"));
+  }
+
+  async function signOut() {
+    try { await api.logout(); } finally { router.push("/"); }
+  }
+
+  function placeholder(label: string) {
+    window.alert(`${label} is coming soon.`);
+  }
+
+  if (!ready || !creator) return <div className="app-auth-loading"><span className="loader-orb"/><span>Opening your workspace…</span></div>;
+
+  const initials = creator.name.split(/\s+/).map(part => part[0]).slice(0, 2).join("").toUpperCase();
+
+  return <div className="app-frame">
+    <header className="global-topbar">
+      <div className="global-topbar-left">
+        <Link className="app-brand" href="/workspace"><span className="brand-mark"><span/><span/><span/></span><span>typeform</span></Link>
+        <div className="workspace-switch-wrap">
+          <button className="top-workspace-switch" onClick={() => { setWorkspaceOpen(open => !open); setProfileOpen(false); }} aria-expanded={workspaceOpen}>
+            <span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span>{creator.name}&apos;s workspace</span><Icon name="chevron" size={14}/>
+          </button>
+          {workspaceOpen && <div className="workspace-switch-menu">
+            <b>Workspaces</b><span className="workspace-current-option"><span className="top-workspace-avatar">{creator.name.slice(0, 1).toUpperCase()}</span><span><strong>{creator.name}&apos;s workspace</strong><small>Personal workspace</small></span><Icon name="check" size={16}/></span>
+            <button onClick={() => placeholder("Creating a workspace")}>＋ Create a workspace</button>
+          </div>}
+        </div>
       </div>
-    </aside>
-    <main className="app-main">{children}</main>
+      <div className="global-topbar-actions">
+        <button onClick={() => placeholder("Integrations")}><Icon name="sparkle" size={17}/> Integrations</button>
+        <button onClick={() => placeholder("Brand kit")}><Icon name="template" size={17}/> Brand kit</button>
+        <button className="workspace-upgrade" onClick={() => placeholder("Plans")}>View plans</button>
+        <button className="global-help" aria-label="Help center" onClick={() => placeholder("Help center")}><Icon name="help" size={18}/></button>
+        <button className="global-avatar" aria-label="Account menu" aria-expanded={profileOpen} onClick={() => { setProfileOpen(open => !open); setWorkspaceOpen(false); }}>{initials}</button>
+      </div>
+      {profileOpen && <>
+        <button className="profile-menu-scrim" aria-label="Close account menu" onClick={() => setProfileOpen(false)}/>
+        <div className="profile-menu">
+          <div className="profile-menu-person"><span className="global-avatar">{initials}</span><span><b>{creator.name}</b><small>{creator.email}</small></span></div>
+          <div className="profile-menu-section"><b>ACCOUNT</b><button onClick={() => placeholder("Account settings")}>Account settings</button></div>
+          <div className="profile-menu-section"><b>RESOURCES</b>{["Support", "Help center", "Community", "Apps & Integrations", "What’s New"].map(label => <button key={label} onClick={() => placeholder(label)}>{label}</button>)}</div>
+          <button className="profile-menu-link" onClick={() => placeholder("Refer friends")}>Refer friends, get rewards</button>
+          <button className="profile-menu-link" onClick={() => window.location.assign("/")}>Homepage</button>
+          <button className="profile-menu-logout" onClick={signOut}>Log out</button>
+        </div>
+      </>}
+    </header>
+
+    <nav className="product-nav workspace-product-nav" aria-label="Typeform products">
+      <Link className={active === "forms" ? "product-tab active" : "product-tab"} href="/workspace"><Icon name="forms" size={17}/> Forms</Link>
+      <button className="product-tab" onClick={() => placeholder("Contacts")}><Icon name="people" size={17}/> Contacts</button>
+      <button className="product-tab" onClick={() => placeholder("Automations")}><Icon name="automation" size={17}/> Automations</button>
+      <button className="product-tab" onClick={() => placeholder("Insights")}><Icon name="insights" size={17}/> Insights <span className="nav-product-icon">◇</span></button>
+      <button className="product-tab" onClick={() => placeholder("Pages")}><Icon name="pages" size={17}/> Pages</button>
+      <span className="product-nav-divider"/>
+      <button className="product-tab research-nav" onClick={() => placeholder("Research Flow")}><Icon name="research" size={17}/> Research Flow</button>
+    </nav>
+
+    <div className="app-workspace-layout">
+      <aside className="sidebar workspace-sidebar">
+        <button className="sidebar-create-form" onClick={createForm}><Icon name="plus" size={18}/> Create form</button>
+        <label className="sidebar-search"><Icon name="search" size={19}/><input value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search" aria-label="Search forms"/>{searchText && <button onClick={() => setSearchText("")} aria-label="Clear search">×</button>}</label>
+        <div className="sidebar-workspaces-title"><span><Icon name="folder" size={19}/> Workspaces</span><button aria-label="Add workspace" onClick={() => placeholder("Creating a workspace")}><Icon name="plus" size={18}/></button></div>
+        <div className="sidebar-private-title"><span>Private</span><Icon name="chevron" size={14}/></div>
+        <Link className="sidebar-workspace-item active" href="/workspace"><span>My workspace</span><small>{forms.length}</small></Link>
+        <div className="sidebar-bottom workspace-sidebar-bottom">
+          <div className="response-limit"><span>Responses collected</span><div className="response-limit-track"><i style={{ width: `${Math.min(100, responseCount * 10)}%` }}/></div><span>{responseCount} / 10</span><button onClick={() => placeholder("Increasing the response limit")}>Increase response limit</button></div>
+          <form className="ask-ai-sidebar" onSubmit={event => { event.preventDefault(); openAi(); }}><button type="button" aria-label="Voice input" onClick={() => placeholder("Voice input")}><Icon name="mic" size={18}/></button><input placeholder="Ask Typeform AI" aria-label="Ask Typeform AI" onFocus={openAi}/><button type="submit" aria-label="Ask AI"><Icon name="send" size={18}/></button></form>
+        </div>
+      </aside>
+      <main className="app-main">{children}</main>
+    </div>
   </div>;
 }

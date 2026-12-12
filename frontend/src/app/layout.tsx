@@ -2,15 +2,20 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./dashboard.css";
 import "./builder.css";
+import "./builder-features.css";
 import "./respondent.css";
 import "./results.css";
 import "./modal.css";
 import "./preview.css";
 import "./ai.css";
+import "./brand-pages.css";
+import "./workspace-chrome.css";
+import "./workspace-ai.css";
+import "./workspace-sidebar.css";
 
 export const metadata: Metadata = {
-  title: "Typeform Builder — forms that feel like a conversation",
-  description: "Build thoughtful forms and turn every response into a conversation.",
+  title: "Typeform | Forms & automation",
+  description: "Create conversational forms, learn from responses, and bring better questions to life.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

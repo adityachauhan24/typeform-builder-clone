@@ -22,6 +22,7 @@ export function Builder({ formId }: { formId: string }) {
   const [showTypes, setShowTypes] = useState(false);
   const [showPublish, setShowPublish] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [builderTab, setBuilderTab] = useState<"content" | "workflow" | "connect" | "share">("content");
   const [settingsTab, setSettingsTab] = useState<"question" | "design">("question");
   const [draggedId, setDraggedId] = useState("");
   const [justCopied, setJustCopied] = useState(false);
@@ -111,14 +112,14 @@ export function Builder({ formId }: { formId: string }) {
   }
 
   if (loading) return <AppShell><div className="builder-loading"><span className="loader-orb"/><p>Opening your form…</p></div></AppShell>;
-  if (!form) return <AppShell><div className="builder-loading"><Icon name="forms" size={30}/><p>Couldn&apos;t open this form.</p><Link href="/" className="button button-secondary">Back to forms</Link></div></AppShell>;
+  if (!form) return <AppShell><div className="builder-loading"><Icon name="forms" size={30}/><p>Couldn&apos;t open this form.</p><Link href="/workspace" className="button button-secondary">Back to forms</Link></div></AppShell>;
 
   return <AppShell>
     <div className="builder-page page-enter">
-      <div className="builder-topbar"><Link className="back-link" href="/"><Icon name="back" size={17}/> <span>My forms</span></Link><span className="topbar-slash">/</span><input className="builder-name-input" defaultValue={form.name} key={form.name} aria-label="Form name" onBlur={e => rename(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/><span className="save-indicator"><i className={saveState}/>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Save failed" : "Saved"}</span><div className="topbar-actions"><Link className="button button-quiet topbar-results" href={`/forms/${form.id}/results`}><Icon name="chart" size={16}/> Results <span className="result-count">{form.responseCount}</span></Link><button className="button button-secondary" onClick={() => setShowPreview(true)}><Icon name="eye" size={16}/> Preview</button><button className="button button-primary" onClick={publish}>{form.status === "published" ? "Published" : "Publish"}<Icon name="arrow" size={15}/></button></div></div>
-      <div className="builder-tabs"><button className="builder-tab active"><span className="tab-dot purple"/> Build</button><Link className="builder-tab" href={`/forms/${form.id}/results`}><Icon name="chart" size={15}/> Results {form.responseCount > 0 && <span className="tab-count">{form.responseCount}</span>}</Link><button className="builder-tab" onClick={() => notify("Logic jumps are coming soon")}><Icon name="sparkle" size={15}/> Workflow <span className="soon-label">SOON</span></button><div className="builder-tabs-spacer"/><button className="tab-quiet" onClick={() => notify("Your form settings are ready to customize.")}><Icon name="settings" size={16}/> Settings</button><button className="icon-button" aria-label="More settings" onClick={() => notify("More form settings coming soon")}><Icon name="more"/></button></div>
+      <div className="builder-topbar"><Link className="back-link" href="/workspace"><Icon name="back" size={17}/> <span>My forms</span></Link><span className="topbar-slash">/</span><input className="builder-name-input" defaultValue={form.name} key={form.name} aria-label="Form name" onBlur={e => rename(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/><span className="save-indicator"><i className={saveState}/>{saveState === "saving" ? "Saving…" : saveState === "error" ? "Save failed" : "Saved"}</span><div className="topbar-actions"><Link className="button button-quiet topbar-results" href={`/forms/${form.id}/results`}><Icon name="chart" size={16}/> Results <span className="result-count">{form.responseCount}</span></Link><button className="button button-secondary" onClick={() => setShowPreview(true)}><Icon name="eye" size={16}/> Preview</button><button className="button button-primary" onClick={publish}>{form.status === "published" ? "Published" : "Publish"}<Icon name="arrow" size={15}/></button></div></div>
+      <div className="builder-tabs"><button className={`builder-tab ${builderTab === "content" ? "active" : ""}`} onClick={() => setBuilderTab("content")}><Icon name="forms" size={15}/> Content</button><button className={`builder-tab ${builderTab === "workflow" ? "active" : ""}`} onClick={() => setBuilderTab("workflow")}><Icon name="automation" size={15}/> Workflow</button><button className={`builder-tab ${builderTab === "connect" ? "active" : ""}`} onClick={() => setBuilderTab("connect")}><Icon name="template" size={15}/> Connect</button><button className={`builder-tab ${builderTab === "share" ? "active" : ""}`} onClick={() => setBuilderTab("share")}><Icon name="link" size={15}/> Share</button><Link className="builder-tab" href={`/forms/${form.id}/results`}><Icon name="chart" size={15}/> Results {form.responseCount > 0 && <span className="tab-count">{form.responseCount}</span>}</Link><div className="builder-tabs-spacer"/><button className="tab-quiet" onClick={() => notify("Your form settings are ready to customize.")}><Icon name="settings" size={16}/> Settings</button><button className="icon-button" aria-label="More settings" onClick={() => notify("More form settings coming soon")}><Icon name="more"/></button></div>
 
-      <div className="builder-workspace">
+      {builderTab === "content" && <div className="builder-workspace">
         <aside className="builder-outline"><div className="outline-head"><div><small>YOUR FORM</small><b>{form.name}</b></div><button className="icon-button small" onClick={() => setShowTypes(!showTypes)} aria-label="Add question"><Icon name="plus" size={17}/></button></div><div className="outline-label">QUESTIONS <span>{questions.length}</span></div><div className="question-list">
           {questions.map((question, index) => <div key={question.id} className={`outline-question ${selected?.id === question.id ? "selected" : ""} ${draggedId === question.id ? "dragging" : ""}`} draggable onDragStart={() => setDraggedId(question.id)} onDragOver={e => e.preventDefault()} onDrop={() => moveQuestion(question.id)} onClick={() => setSelectedId(question.id)}><button className="drag-handle" title="Drag to reorder"><Icon name="drag" size={15}/></button><span className="outline-number">{String(index + 1).padStart(2, "0")}</span><span className="outline-type-icon">{QUESTION_ICONS[question.type]}</span><span className="outline-question-title">{question.title || "Untitled question"}</span><span className={`outline-required ${question.required ? "on" : ""}`}>*</span></div>)}
         </div><button className="outline-add" onClick={() => setShowTypes(true)}><Icon name="plus" size={16}/> Add question</button><div className="outline-end"><span className="end-icon">✦</span><div><b>End screen</b><small>Thank you message</small></div><button className="icon-button small" onClick={() => notify("Thank-you screen settings are coming soon")}><Icon name="chevron" size={15}/></button></div></aside>
@@ -143,7 +144,10 @@ export function Builder({ formId }: { formId: string }) {
           : <div className="settings-content"><div className="settings-section"><label className="settings-label">Choose a theme</label><div className="theme-swatches">{["#7c4dff", "#3157d5", "#101828", "#ec6d4d", "#198b72", "#eb6db0"].map(color => <button key={color} style={{ "--swatch": color } as React.CSSProperties} onClick={() => notify("Theme preview is ready. Saving themes is coming soon.")} aria-label={`Select ${color} theme`}/>)}</div><p className="settings-note">Theme customization is a preview right now. Your form uses the classic light theme.</p></div><div className="settings-section"><label className="settings-label">Layout</label><button className="layout-option selected"><span className="layout-mini"><i/><i/><i/></span><span>Classic</span><Icon name="check" size={15}/></button><button className="layout-option" onClick={() => notify("Compact layout is coming soon")}><span className="layout-mini compact"><i/><i/><i/></span><span>Compact</span></button></div></div>}
           <div className="settings-footer"><span className="settings-tip-icon">✦</span><span><b>Make it feel like you</b><small>Forms that feel personal get more answers.</small></span></div>
         </aside>
-      </div>
+      </div>}
+      {builderTab === "workflow" && <WorkflowPanel questions={questions} onComingSoon={() => notify("Branching rules are coming soon.")} />}
+      {builderTab === "connect" && <ConnectPanel onComingSoon={() => notify("This integration is coming soon.")} />}
+      {builderTab === "share" && <SharePanel form={form} copied={justCopied} onCopy={copyLink} onPublish={publish} onComingSoon={() => notify("This sharing option is coming soon.")} />}
 
       {showTypes && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowTypes(false); }}><div className="modal-card type-picker"><div className="type-picker-head"><div><div className="eyebrow">ADD TO YOUR FORM</div><h2>Choose a question type</h2><p>Start with the kind of answer you want.</p></div><button className="icon-button" onClick={() => setShowTypes(false)}><Icon name="close"/></button></div><div className="type-grid">{questionTypes.map(type => <button className="type-tile" key={type} onClick={() => addQuestion(type)}><span className="type-tile-icon">{QUESTION_ICONS[type]}</span><span><b>{QUESTION_LABELS[type]}</b><small>{typeDescription(type)}</small></span><Icon className="type-tile-arrow" name="arrow" size={15}/></button>)}</div><div className="type-picker-foot"><Icon name="sparkle" size={16}/> Great forms ask one thing at a time.</div></div></div>}
       {showPublish && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowPublish(false); }}><div className="modal-card publish-modal"><button className="modal-close" onClick={() => setShowPublish(false)}><Icon name="close"/></button><div className="published-art"><span className="published-art-circle">✓</span><i>✦</i><b>✳</b></div><span className="published-kicker">YOU&apos;RE LIVE</span><h2>Your form is out in the world.</h2><p>Anyone with this link can respond. Responses will show up in your results.</p><div className="share-link-box"><Icon name="link" size={16}/><span>{typeof window !== "undefined" && form.slug ? `${window.location.host}/share/${form.slug}` : "Your share link"}</span><button onClick={copyLink}>{justCopied ? <Icon name="check" size={16}/> : <Icon name="copy" size={16}/>} {justCopied ? "Copied" : "Copy"}</button></div><div className="modal-actions"><Link className="button button-quiet" href={form.slug ? `/share/${form.slug}` : "#"} target="_blank"><Icon name="external" size={15}/> Preview live form</Link><button className="button button-primary" onClick={() => setShowPublish(false)}>Done <Icon name="arrow" size={15}/></button></div></div></div>}
@@ -152,6 +156,47 @@ export function Builder({ formId }: { formId: string }) {
       {toast && <Toast message={toast} onClose={() => setToast("")}/>} 
     </div>
   </AppShell>;
+}
+
+function WorkflowPanel({ questions, onComingSoon }: { questions: Question[]; onComingSoon: () => void }) {
+  return <section className="builder-feature-page workflow-feature-page">
+    <div className="builder-feature-heading"><span className="eyebrow">WORKFLOW</span><h1>Design a flow that fits everyone</h1><p>Map the path respondents follow as they answer your questions.</p></div>
+    <div className="workflow-map">
+      <div className="workflow-start-node"><span>▶</span><div><b>Welcome screen</b><small>Start of your form</small></div></div>
+      <i className="workflow-connector"/>
+      {questions.map((question, index) => <div className="workflow-question-node" key={question.id}>
+        <span className="workflow-node-number">{index + 1}</span><div className="workflow-node-copy"><small>{QUESTION_LABELS[question.type]}</small><b>{question.title || "Untitled question"}</b></div>
+        <button onClick={onComingSoon}><Icon name="sparkle" size={14}/> Add branching</button>
+        <i className="workflow-connector"/>
+      </div>)}
+      <div className="workflow-end-node"><span>✦</span><div><b>Thank you screen</b><small>End of your form</small></div></div>
+    </div>
+    <div className="builder-feature-note"><Icon name="sparkle" size={17}/><span><b>Logic jumps are coming soon.</b> Your current flow follows the question order shown above.</span></div>
+  </section>;
+}
+
+function ConnectPanel({ onComingSoon }: { onComingSoon: () => void }) {
+  const integrations = [
+    ["G", "Google Sheets", "Send each new response to a spreadsheet."],
+    ["S", "Slack", "Get a notification when someone responds."],
+    ["H", "HubSpot", "Add leads to your CRM automatically."],
+    ["↗", "Webhooks", "Send response data to your own service."],
+  ];
+  return <section className="builder-feature-page connect-feature-page">
+    <div className="builder-feature-heading"><span className="eyebrow">CONNECT</span><h1>Connect your favourite tools</h1><p>Bring responses into the tools you already use.</p></div>
+    <div className="integration-card-grid">{integrations.map(([initial, name, description]) => <article className="integration-card" key={name}><span>{initial}</span><h2>{name}</h2><p>{description}</p><button onClick={onComingSoon}>Connect <Icon name="arrow" size={14}/></button></article>)}</div>
+    <div className="builder-feature-note"><Icon name="sparkle" size={17}/><span><b>Integrations are coming soon.</b> You can still publish your form and collect responses.</span></div>
+  </section>;
+}
+
+function SharePanel({ form, copied, onCopy, onPublish, onComingSoon }: { form: Form; copied: boolean; onCopy: () => void; onPublish: () => void; onComingSoon: () => void }) {
+  const shareUrl = form.slug && typeof window !== "undefined" ? `${window.location.origin}/share/${form.slug}` : "";
+  return <section className="builder-feature-page share-feature-page">
+    <div className="builder-feature-heading"><span className="eyebrow">SHARE</span><h1>{form.status === "published" ? "Your form is live" : "Ready to go live?"}</h1><p>Share one link and let people answer your form from any device.</p></div>
+    <article className="share-link-card"><div className="share-link-card-icon"><Icon name="link" size={22}/></div><div className="share-link-card-copy"><small>YOUR FORM LINK</small><b>{shareUrl || "Publish your form to get a shareable link"}</b></div>{form.status === "published" ? <button className="button button-primary" onClick={onCopy}>{copied ? <Icon name="check" size={15}/> : <Icon name="copy" size={15}/>} {copied ? "Copied" : "Copy link"}</button> : <button className="button button-primary" onClick={onPublish}>Publish form <Icon name="arrow" size={15}/></button>}</article>
+    <div className="share-options-grid"><article><span className="share-option-icon">▦</span><h2>QR code</h2><p>Let people open your form by scanning a code.</p><button onClick={onComingSoon}>Coming soon</button></article><article><span className="share-option-icon">&lt;/&gt;</span><h2>Embed</h2><p>Add your form to a website or landing page.</p><button onClick={onComingSoon}>Coming soon</button></article></div>
+    {form.status === "published" && <div className="share-live-link"><Link href={`/share/${form.slug}`} target="_blank"><Icon name="external" size={15}/> Open your public form</Link><span>Anyone with the link can respond.</span></div>}
+  </section>;
 }
 
 function typeDescription(type: QuestionType) {

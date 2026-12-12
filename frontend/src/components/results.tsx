@@ -54,7 +54,7 @@ export function Results({ formId }: { formId: string }) {
   }
 
   if (loading) return <AppShell><div className="builder-loading"><span className="loader-orb"/><p>Loading your results…</p></div></AppShell>;
-  if (!form) return <AppShell><div className="builder-loading"><Icon name="chart" size={29}/><p>Couldn&apos;t load these results.</p><Link href="/" className="button button-secondary">Back to forms</Link></div></AppShell>;
+  if (!form) return <AppShell><div className="builder-loading"><Icon name="chart" size={29}/><p>Couldn&apos;t load these results.</p><Link href="/workspace" className="button button-secondary">Back to forms</Link></div></AppShell>;
 
   return <AppShell><div className="results-page page-enter">
     <header className="results-header"><div><Link className="back-link results-back" href={`/forms/${form.id}`}><Icon name="back" size={16}/> Builder</Link><div className="results-title-row"><h1>{form.name}</h1><span className={`status-badge ${form.status}`}><i/>{form.status === "published" ? "Published" : "Draft"}</span></div><p>See what people are saying and learn from every response.</p></div><div className="results-actions"><button className="button button-secondary" onClick={exportCsv}><Icon name="external" size={15}/> Export</button><Link href={`/forms/${form.id}`} className="button button-primary"><Icon name="forms" size={15}/> Edit form</Link></div></header>

@@ -11,6 +11,9 @@ import type { Form } from "@/lib/types";
 export function Dashboard() {
   const [forms, setForms] = useState<Form[]>([]);
   const [query, setQuery] = useState("");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [dateSort, setDateSort] = useState<"created_desc" | "created_asc" | "updated_desc">("created_desc");
+  const [showSearch, setShowSearch] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,9 +35,29 @@ export function Dashboard() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  const visibleForms = useMemo(() => forms.filter(form => form.name.toLowerCase().includes(query.toLowerCase())), [forms, query]);
-  const totalResponses = forms.reduce((sum, form) => sum + form.responseCount, 0);
-  const publishedCount = forms.filter(form => form.status === "published").length;
+  useEffect(() => {
+    const openAi = (event: Event) => {
+      const prompt = (event as CustomEvent<{ prompt?: string }>).detail?.prompt ?? "";
+      setAiPrompt(prompt);
+      setShowAi(true);
+    };
+    const create = () => { setNewName(""); setShowCreate(true); };
+    const search = (event: Event) => setQuery((event as CustomEvent<{ query?: string }>).detail?.query ?? "");
+    window.addEventListener("typeform:open-ai", openAi);
+    window.addEventListener("typeform:create-form", create);
+    window.addEventListener("typeform:search", search);
+    return () => {
+      window.removeEventListener("typeform:open-ai", openAi);
+      window.removeEventListener("typeform:create-form", create);
+      window.removeEventListener("typeform:search", search);
+    };
+  }, []);
+
+  const visibleForms = useMemo(() => forms.filter(form => form.name.toLowerCase().includes(query.toLowerCase())).sort((a, b) => {
+    if (dateSort === "created_asc") return a.createdAt.localeCompare(b.createdAt);
+    if (dateSort === "updated_desc") return b.updatedAt.localeCompare(a.updatedAt);
+    return b.createdAt.localeCompare(a.createdAt);
+  }), [forms, query, dateSort]);
 
   async function createForm() {
     setBusy(true);
@@ -95,38 +118,27 @@ export function Dashboard() {
 
   return <AppShell>
     <div className="dashboard-page page-enter">
-      <header className="dashboard-header">
-        <div><div className="eyebrow">SATURDAY, DECEMBER 12</div><h1>Good morning, Aditya <span className="wave">✳</span></h1><p>Here&apos;s what&apos;s happening with your forms today.</p></div>
-        <div className="dashboard-actions"><button className="button button-secondary" onClick={() => { setAiPrompt(""); setShowAi(true); }}><Icon name="sparkle" size={16}/> Create with AI</button><button className="button button-primary" onClick={() => { setNewName(""); setShowCreate(true); }}><Icon name="plus" size={17}/> Create a form</button></div>
-      </header>
-
-      <section className="welcome-banner">
-        <div className="welcome-copy"><div className="welcome-kicker"><span className="sparkle-dot">✦</span> YOUR CREATIVE SPACE</div><h2>Good questions lead<br/>to <em>great conversations.</em></h2><p>Build forms that people actually love to answer.</p><button className="welcome-link" onClick={() => { setNewName(""); setShowCreate(true); }}>Start with a blank form <Icon name="arrow" size={15}/></button></div>
-        <div className="welcome-art" aria-hidden="true"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-sun"/><div className="art-card art-card-back"><span/><span/><span/></div><div className="art-card art-card-front"><div className="art-card-line short"/><div className="art-card-line"/><div className="art-card-answer"><i/><span>Type your answer...</span></div><div className="art-card-button">OK <b>↵</b></div></div><div className="art-star">✳</div><div className="art-scribble">✦</div></div>
-      </section>
-
-      <section className="stats-grid">
-        <div className="stat-card"><div className="stat-top"><span>Forms created</span><span className="stat-icon lav"><Icon name="forms" size={17}/></span></div><strong>{forms.length}</strong><small>Across your workspace</small></div>
-        <div className="stat-card"><div className="stat-top"><span>Total responses</span><span className="stat-icon mint"><Icon name="chart" size={17}/></span></div><strong>{totalResponses}</strong><small>Collected so far</small></div>
-        <div className="stat-card"><div className="stat-top"><span>Live forms</span><span className="stat-icon peach"><span className="live-dot"/></span></div><strong>{publishedCount}</strong><small>Ready to collect responses</small></div>
-      </section>
-
-      <section className="forms-section">
-        <div className="section-heading"><div><h2>Your forms <span className="count-pill">{forms.length}</span></h2><p>Build, share, and understand your forms.</p></div><button className="button button-secondary" onClick={() => { setNewName(""); setShowCreate(true); }}><Icon name="plus" size={16}/> New form</button></div>
-        <div className="forms-toolbar"><label className="search-box"><Icon name="search" size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search your forms"/></label><button className="filter-button"><span className="filter-dot"/> All forms <Icon name="chevron" size={14}/></button><button className="view-toggle active" aria-label="List view"><span>☷</span></button><button className="view-toggle" aria-label="Grid view"><span>▦</span></button></div>
-        {error && <div className="api-error"><span><b>Your workspace is waiting for its API.</b><small>{error} Start the backend with <code>uvicorn main:app --reload</code> in the backend folder.</small></span><button onClick={refresh}>Try again</button></div>}
-        <div className="forms-table">
-          <div className="forms-table-head"><span>FORM</span><span>STATUS</span><span>RESPONSES</span><span>LAST UPDATED</span><span/></div>
-          {loading ? <div className="loading-rows"><span/><span/><span/></div> : visibleForms.length ? visibleForms.map((form, index) => <div className="form-row" key={form.id}>
-            <div className="form-row-main"><Link className={`form-thumb thumb-${index % 4}`} href={`/forms/${form.id}`}><span>{form.name.slice(0, 1).toUpperCase()}</span><i>✦</i></Link><div className="form-row-name"><Link href={`/forms/${form.id}`}>{form.name}</Link><small>Edited {formatDate(form.updatedAt)}</small></div></div>
-            <span><span className={`status-badge ${form.status}`}><i/>{form.status === "published" ? "Published" : "Draft"}</span></span>
-            <span className="response-number">{form.responseCount}</span>
-            <span className="last-updated">{formatDate(form.updatedAt)}</span>
-            <details className="row-menu"><summary aria-label="Form actions"><Icon name="more"/></summary><div className="menu-popover"><Link href={`/forms/${form.id}`}><Icon name="forms" size={15}/> Edit form</Link><Link href={`/forms/${form.id}/results`}><Icon name="chart" size={15}/> View results</Link><button onClick={() => copyLink(form)}><Icon name="link" size={15}/> Copy link</button><button onClick={() => togglePublish(form)}><Icon name={form.status === "published" ? "close" : "check"} size={15}/>{form.status === "published" ? "Unpublish" : "Publish"}</button><button onClick={() => handleRename(form)}><Icon name="forms" size={15}/> Rename</button><button onClick={() => handleDuplicate(form)}><Icon name="copy" size={15}/> Duplicate</button><button className="danger-item" onClick={() => handleDelete(form)}><Icon name="trash" size={15}/> Delete</button></div></details>
-          </div>) : <div className="empty-forms"><div className="empty-icon"><Icon name="forms" size={25}/></div><b>{query ? "No forms found" : "Your first form starts here"}</b><p>{query ? "Try a different search term." : "Create a form and start collecting meaningful responses."}</p>{!query && <button className="button button-primary" onClick={() => setShowCreate(true)}><Icon name="plus" size={17}/> Create your first form</button>}</div>}
+      <header className="workspace-heading">
+        <div className="workspace-title-area"><h1>My workspace</h1><button className="workspace-more" aria-label="Workspace options" onClick={() => notify("Workspace settings are coming soon.")}><Icon name="more" size={19}/></button><button className="workspace-invite" onClick={() => notify("Team invitations are coming soon.")}><Icon name="plus" size={15}/> Invite</button><button className="workspace-tag" aria-label="Workspace plan" onClick={() => notify("You're on the free plan.")}>◇</button></div>
+        <div className="workspace-toolbar">
+          {showSearch && <label className="workspace-search"><Icon name="search" size={16}/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Search forms"/><button onClick={() => { setQuery(""); setShowSearch(false); }} aria-label="Close search">×</button></label>}
+          <button className="workspace-search-toggle" aria-label="Search forms" onClick={() => setShowSearch(open => !open)}><Icon name="search" size={17}/></button>
+          <label className="workspace-date-sort"><span>{dateSort === "created_asc" ? "Date created (oldest)" : dateSort === "updated_desc" ? "Date updated" : "Date created"}</span><Icon name="chevron" size={15}/><select aria-label="Sort forms" value={dateSort} onChange={event => setDateSort(event.target.value as typeof dateSort)}><option value="created_desc">Date created</option><option value="created_asc">Date created (oldest)</option><option value="updated_desc">Date updated</option></select></label>
+          <div className="workspace-view-toggle"><button className={viewMode === "list" ? "active" : ""} aria-label="List view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}><span>☷</span><b>List</b></button><button className={viewMode === "grid" ? "active" : ""} aria-label="Grid view" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}><span>▦</span><b>Grid</b></button></div>
+          <button className="workspace-ai-button" onClick={() => { setAiPrompt(""); setShowAi(true); }}><Icon name="sparkle" size={15}/> Create with AI</button>
+          <button className="workspace-new-form" onClick={() => { setNewName(""); setShowCreate(true); }}><Icon name="plus" size={16}/> Create form</button>
         </div>
-        {forms.length > 0 && <div className="table-footer">Showing {visibleForms.length} of {forms.length} forms <span>·</span> All changes saved</div>}
-      </section>
+      </header>
+        {error && <div className="api-error"><span><b>Your workspace is waiting for its API.</b><small>{error} Start the backend with <code>uvicorn main:app --reload</code> in the backend folder.</small></span><button onClick={refresh}>Try again</button></div>}
+      {viewMode === "list" ? <div className="workspace-form-table">
+        <div className="workspace-form-head"><span/><span>CONTACTS</span><span>RESPONSES</span><span>COMPLETED</span><span>UPDATED</span><span>INTEGRATIONS</span><span/></div>
+        {loading ? <div className="workspace-loading"><span/><span/><span/></div> : visibleForms.length ? visibleForms.map((form, index) => <div className="workspace-form-row" key={form.id}>
+          <div className="workspace-form-primary"><Link className={`workspace-form-icon workspace-icon-${index % 4}`} href={`/forms/${form.id}`} aria-label={`Open ${form.name}`}><span>{form.name.slice(0, 1).toUpperCase()}</span></Link><div className="workspace-form-copy"><Link href={`/forms/${form.id}`}>{form.name}</Link><small className={`workspace-status ${form.status}`}><i/>{form.status === "published" ? "Published" : "Draft"}</small></div></div>
+          <span className="workspace-data muted">—</span><span className="workspace-data">{form.responseCount || "—"}</span><span className="workspace-data">{form.responseCount ? "100%" : "—"}</span><span className="workspace-data updated">{formatShortDate(form.updatedAt)}</span><button className="workspace-integration-button" title="Set up an integration" onClick={() => notify("Integrations are coming soon.")}><Icon name="template" size={17}/></button>
+          <details className="row-menu"><summary aria-label="Form actions"><Icon name="more"/></summary><div className="menu-popover"><Link href={`/forms/${form.id}`}><Icon name="forms" size={15}/> Edit form</Link><Link href={`/forms/${form.id}/results`}><Icon name="chart" size={15}/> View results</Link><button onClick={() => copyLink(form)}><Icon name="link" size={15}/> Copy link</button><button onClick={() => togglePublish(form)}><Icon name={form.status === "published" ? "close" : "check"} size={15}/>{form.status === "published" ? "Unpublish" : "Publish"}</button><button onClick={() => handleRename(form)}><Icon name="forms" size={15}/> Rename</button><button onClick={() => handleDuplicate(form)}><Icon name="copy" size={15}/> Duplicate</button><button className="danger-item" onClick={() => handleDelete(form)}><Icon name="trash" size={15}/> Delete</button></div></details>
+        </div>) : <div className="empty-forms"><div className="empty-icon"><Icon name="forms" size={25}/></div><b>{query ? "No forms found" : "Your workspace is ready"}</b><p>{query ? "Try a different search term." : "Create a form and start collecting responses."}</p><button className="workspace-new-form" onClick={() => { setNewName(""); setShowCreate(true); }}><Icon name="plus" size={16}/> Create form</button></div>}
+      </div> : <div className="workspace-form-grid">{loading ? <div className="workspace-loading"><span/><span/><span/></div> : visibleForms.length ? visibleForms.map((form, index) => <article className="workspace-grid-card" key={form.id}><div className="workspace-grid-card-top"><Link className={`workspace-form-icon workspace-icon-${index % 4}`} href={`/forms/${form.id}`}><span>{form.name.slice(0, 1).toUpperCase()}</span></Link><details className="row-menu"><summary aria-label="Form actions"><Icon name="more"/></summary><div className="menu-popover"><Link href={`/forms/${form.id}`}>Edit form</Link><Link href={`/forms/${form.id}/results`}>View results</Link><button onClick={() => handleDuplicate(form)}>Duplicate</button><button onClick={() => handleDelete(form)}>Delete</button></div></details></div><Link className="workspace-grid-title" href={`/forms/${form.id}`}>{form.name}</Link><span className={`workspace-status ${form.status}`}><i/>{form.status === "published" ? "Published" : "Draft"}</span><div className="workspace-grid-meta"><span>{form.responseCount} responses</span><span>{formatDate(form.updatedAt)}</span></div></article>) : <div className="empty-forms"><b>{query ? "No forms found" : "Your workspace is ready"}</b><p>Create your first form.</p></div>}</div>}
+      {forms.length > 0 && <div className="workspace-table-footer">{visibleForms.length} forms <span>·</span> {forms.reduce((count, form) => count + form.responseCount, 0)} responses</div>}
       {showCreate && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowCreate(false); }}><div className="modal-card create-modal"><button className="modal-close" onClick={() => setShowCreate(false)}><Icon name="close"/></button><span className="modal-icon"><Icon name="sparkle"/></span><h2>Let&apos;s make a form</h2><p>Give it a name. You can always change it later.</p><label className="field-label" htmlFor="new-form-name">Form name</label><input id="new-form-name" className="text-field" autoFocus placeholder="e.g. Customer feedback" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") createForm(); }}/><div className="modal-actions"><button className="button button-quiet" onClick={() => setShowCreate(false)}>Cancel</button><button className="button button-primary" disabled={busy} onClick={createForm}>{busy ? "Creating…" : "Create form"}<Icon name="arrow" size={16}/></button></div></div></div>}
       {showAi && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !aiBusy) setShowAi(false); }}><div className="modal-card ai-modal"><button className="modal-close" disabled={aiBusy} onClick={() => setShowAi(false)}><Icon name="close"/></button><span className="modal-icon"><Icon name="sparkle"/></span><div className="eyebrow">GEMINI AI</div><h2>What should your form be about?</h2><p>Describe the people you want to ask and what you want to learn. You can edit every question afterward.</p><label className="field-label" htmlFor="ai-form-prompt">Your idea</label><textarea id="ai-form-prompt" className="text-field ai-prompt" autoFocus maxLength={1800} placeholder="For example: A short feedback form for people who recently bought handmade candles. Ask about scent, packaging, and what we could improve." value={aiPrompt} onChange={e => setAiPrompt(e.target.value)}/><div className="ai-modal-settings"><label className="field-label" htmlFor="ai-question-count">Number of questions</label><select id="ai-question-count" className="text-field ai-count" value={aiQuestionCount} onChange={e => setAiQuestionCount(Number(e.target.value))}>{[2,3,4,5,6,7,8,9,10,11,12].map(count => <option key={count} value={count}>{count} questions</option>)}</select></div><div className="ai-privacy-note">Your prompt is sent to Google Gemini to draft the questions. The API key stays on the backend.</div><div className="modal-actions"><button className="button button-quiet" disabled={aiBusy} onClick={() => setShowAi(false)}>Cancel</button><button className="button button-primary" disabled={aiBusy || aiPrompt.trim().length < 8} onClick={createFormWithAi}>{aiBusy ? "Drafting your form…" : "Generate form"}<Icon name="sparkle" size={15}/></button></div></div></div>}
       {toast && <Toast message={toast} onClose={() => setToast("")}/>} 
@@ -141,4 +153,8 @@ function formatDate(value: string) {
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days} days ago`;
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatShortDate(value: string) {
+  return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }

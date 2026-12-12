@@ -1,6 +1,6 @@
 # Typeform Builder
 
-A Typeform-inspired form creator with a drag-and-drop question list, a full-screen respondent flow, and a response dashboard. The creator workspace uses a default demo user; published forms are public and do not require sign-in.
+A Typeform-inspired form creator with creator sign-up, a drag-and-drop question list, a full-screen respondent flow, and a response dashboard. Published forms are public and do not require sign-in.
 
 ## Tech stack
 
@@ -25,7 +25,7 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-The API starts at `http://localhost:8000`. On first start it creates `backend/typeform.db` and seeds two published forms with sample responses. The API docs are available at `http://localhost:8000/docs`. `GEMINI_API_KEY` is only needed for **Create with AI**; the model defaults to `gemini-3.8-flash`. Keep the key in `backend/.env` locally and as a secret environment variable on the deployed backend. Never add it to frontend environment variables or commit it.
+The API starts at `http://localhost:8000`. On first start it creates `backend/typeform.db`, a demo creator, and two published forms with sample responses. The API docs are available at `http://localhost:8000/docs`. Log in with `demo@typeform.local` / `TypeformDemo123!`, or create an account from the sign-up page. `GEMINI_API_KEY` is only needed for **Create with AI**; the model defaults to `gemini-3.5-flash-lite`. Keep the key in `backend/.env` locally and as a secret environment variable on the deployed backend. Never add it to frontend environment variables or commit it.
 
 ### 2. Start the frontend
 
@@ -50,11 +50,13 @@ Browser
             └─ SQLite file
 ```
 
-The creator dashboard manages one default workspace. The builder saves the form name and ordered questions through the API. Publishing creates a slug and enables the public `/share/{slug}` route. Respondents submit answers without creator authentication. The API validates answers again and writes a response plus its answers in a single SQLite transaction. Results are read from the same database and can be exported as CSV.
+Creators can sign up and log in through FastAPI. Passwords are stored as salted PBKDF2 hashes; opaque sessions are stored hashed in SQLite and sent in an HttpOnly cookie. Forms belong to the signed-in creator. The builder saves the form name and ordered questions through the API. Publishing creates a slug and enables the public `/share/{slug}` route. Respondents submit answers without creator authentication. The API validates answers again and writes a response plus its answers in a single SQLite transaction. Results are read from the same database and can be exported as CSV.
 
 ## Database schema
 
-- `forms`: form name, unique share slug, draft/published status, timestamps.
+- `users`: creator name, unique email, salted password hash, account creation time.
+- `sessions`: hashed session token, creator reference, expiration time.
+- `forms`: owner, form name, unique share slug, draft/published status, timestamps.
 - `questions`: ordered question definitions, type, help text, required flag, and JSON-encoded options; each question belongs to a form.
 - `responses`: one submitted response for a form and its submission time.
 - `answers`: submitted value plus a snapshot of the question title and order, so historic answers remain readable after questions are edited or removed.
@@ -65,6 +67,10 @@ Foreign keys cascade from forms to questions and responses, and from responses t
 
 | Method | Route | Purpose |
 | --- | --- | --- |
+| `POST` | `/api/auth/signup` | Create a creator account and sign in |
+| `POST` | `/api/auth/login` | Sign in and start a session |
+| `GET` | `/api/auth/me` | Read the current signed-in creator |
+| `POST` | `/api/auth/logout` | End the current session |
 | `GET` | `/api/forms` | List forms and response counts |
 | `POST` | `/api/forms` | Create a draft |
 | `POST` | `/api/ai/generate` | Draft form questions with Gemini |
@@ -89,11 +95,11 @@ Import this GitHub repository into Vercel and set the project **Root Directory**
 
 ### API and SQLite on Render
 
-The included `render.yaml` defines the FastAPI service and mounts a 1 GB persistent disk at `/var/data`; `DATABASE_PATH` points SQLite there. After the frontend is deployed, update `FRONTEND_ORIGIN` in the Render service to the Vercel site URL and add `GEMINI_API_KEY` under the backend service's environment variables if you want **Create with AI** online. The backend needs a paid Render service to use a persistent disk; a free service's local SQLite file is temporary. The service and disk are not created by this repository alone—deploy them from the Render dashboard after reviewing the plan and storage cost.
+The included `render.yaml` defines the FastAPI service and mounts a 1 GB persistent disk at `/var/data`; `DATABASE_PATH` points SQLite there. After the frontend is deployed, update `FRONTEND_ORIGIN` in the Render service to the Vercel site URL and add `GEMINI_API_KEY` under the backend service's environment variables if you want **Create with AI** online. The blueprint sets secure cross-site cookies for the separately hosted frontend and backend. The backend needs a paid Render service to use a persistent disk; a free service's local SQLite file is temporary. The service and disk are not created by this repository alone—deploy them from the Render dashboard after reviewing the plan and storage cost.
 
 ## Assumptions and scope
 
-- A default creator/workspace is used instead of real authentication.
+- Creator signup and login are implemented; a demo account is seeded for reviewers.
 - Public respondent links work without sign-in; unpublished forms return `404`.
 - Choice questions are single-select. Validation is enforced in the browser and API.
 - Theme settings, logic jumps, integrations, payments, uploads, and team management are placeholders.

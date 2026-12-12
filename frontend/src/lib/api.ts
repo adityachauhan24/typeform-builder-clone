@@ -8,17 +8,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     response = await fetch(`${API_URL}${path}`, {
       ...init,
       headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+      credentials: "include",
       cache: "no-store",
     });
   } catch {
     throw new Error("Can't reach the API. Make sure the FastAPI server is running.");
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+  if (!response.ok) {
+    const detail = data.detail;
+    const message = typeof detail === "string" ? detail : Array.isArray(detail) ? detail.map((item: { msg?: string }) => item.msg).filter(Boolean).join(". ") : "Something went wrong. Please try again.";
+    throw new Error(message);
+  }
   return data as T;
 }
 
 export const api = {
+  login: (email: string, password: string) => request<{ id: string; name: string; email: string }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  signup: (name: string, email: string, password: string) => request<{ id: string; name: string; email: string }>("/auth/signup", { method: "POST", body: JSON.stringify({ name, email, password }) }),
+  currentUser: () => request<{ id: string; name: string; email: string }>("/auth/me"),
+  logout: () => request<{ loggedOut: boolean }>("/auth/logout", { method: "POST" }),
   listForms: () => request<Form[]>("/forms"),
   getForm: (id: string) => request<Form>(`/forms/${id}`),
   createForm: (name = "Untitled form") => request<Form>("/forms", { method: "POST", body: JSON.stringify({ name }) }),

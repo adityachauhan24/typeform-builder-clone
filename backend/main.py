@@ -3,14 +3,18 @@ from __future__ import annotations
 import json
 import os
 import re
+import hashlib
+import hmac
+import secrets
 import sqlite3
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from google import genai
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -20,6 +24,10 @@ load_dotenv(Path(__file__).with_name(".env"))
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", Path(__file__).with_name("typeform.db")))
 QUESTION_TYPES = {"short_text", "long_text", "multiple_choice", "dropdown", "email", "number", "yes_no", "rating"}
+DEMO_EMAIL = "demo@typeform.local"
+DEMO_PASSWORD = "TypeformDemo123!"
+SESSION_COOKIE = "typeform_session"
+SESSION_SECONDS = 30 * 24 * 60 * 60
 
 
 def now() -> str:
@@ -46,8 +54,23 @@ def slugify(value: str) -> str:
 def init_db() -> None:
     with connect() as db:
         db.executescript("""
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            name TEXT NOT NULL,
+            password_salt TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            expires_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
         CREATE TABLE IF NOT EXISTS forms (
             id TEXT PRIMARY KEY,
+            owner_id TEXT REFERENCES users(id) ON DELETE CASCADE,
             name TEXT NOT NULL,
             slug TEXT UNIQUE,
             status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published')),
@@ -81,6 +104,18 @@ def init_db() -> None:
         );
         CREATE INDEX IF NOT EXISTS answers_response ON answers(response_id);
         """)
+        form_columns = {row["name"] for row in db.execute("PRAGMA table_info(forms)")}
+        if "owner_id" not in form_columns:
+            db.execute("ALTER TABLE forms ADD COLUMN owner_id TEXT REFERENCES users(id) ON DELETE CASCADE")
+        demo_user = db.execute("SELECT id FROM users WHERE email=?", (DEMO_EMAIL,)).fetchone()
+        if not demo_user:
+            demo_salt = secrets.token_bytes(16)
+            demo_hash = hashlib.pbkdf2_hmac("sha256", DEMO_PASSWORD.encode(), demo_salt, 310_000).hex()
+            demo_id = uid()
+            db.execute("INSERT INTO users VALUES(?,?,?,?,?,?)", (demo_id, DEMO_EMAIL, "Aditya Chauhan", demo_salt.hex(), demo_hash, now()))
+        else:
+            demo_id = demo_user["id"]
+        db.execute("UPDATE forms SET owner_id=? WHERE owner_id IS NULL", (demo_id,))
         # Keep submitted answers even if a creator later removes their question.
         columns = {row["name"] for row in db.execute("PRAGMA table_info(answers)")}
         if "question_title" not in columns:
@@ -99,10 +134,10 @@ def init_db() -> None:
             db.execute("DROP TABLE answers_legacy")
             db.execute("CREATE INDEX IF NOT EXISTS answers_response ON answers(response_id)")
         if db.execute("SELECT COUNT(*) FROM forms").fetchone()[0] == 0:
-            seed(db)
+            seed(db, demo_id)
 
 
-def seed(db: sqlite3.Connection) -> None:
+def seed(db: sqlite3.Connection, owner_id: str) -> None:
     demo_forms = [
         {
             "name": "Customer feedback",
@@ -138,7 +173,7 @@ def seed(db: sqlite3.Connection) -> None:
         form_id = uid()
         slug = slugify(item["name"]) + "-" + form_id[:6]
         timestamp = now()
-        db.execute("INSERT INTO forms VALUES(?,?,?,?,?,?)", (form_id, item["name"], slug, "published" if item["published"] else "draft", timestamp, timestamp))
+        db.execute("INSERT INTO forms (id,owner_id,name,slug,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)", (form_id, owner_id, item["name"], slug, "published" if item["published"] else "draft", timestamp, timestamp))
         question_ids: list[str] = []
         for position, (title, kind, description, required, options) in enumerate(item["questions"]):
             question_id = uid()
@@ -172,6 +207,17 @@ class AiFormRequest(BaseModel):
     question_count: int = Field(default=5, ge=2, le=12)
 
 
+class AuthSignup(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class AuthLogin(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
 def question_json(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "id": row["id"], "position": row["position"], "title": row["title"], "type": row["type"],
@@ -187,11 +233,38 @@ def form_json(db: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
             "questions": [question_json(q) for q in questions]}
 
 
-def find_form(db: sqlite3.Connection, form_id: str) -> sqlite3.Row:
+def find_form(db: sqlite3.Connection, form_id: str, owner_id: str | None = None) -> sqlite3.Row:
     row = db.execute("SELECT * FROM forms WHERE id=?", (form_id,)).fetchone()
-    if not row:
+    if not row or (owner_id and row["owner_id"] != owner_id):
         raise HTTPException(404, "Form not found")
     return row
+
+
+def hash_password(password: str, salt: bytes) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000).hex()
+
+
+def user_public(user: sqlite3.Row) -> dict[str, str]:
+    return {"id": user["id"], "name": user["name"], "email": user["email"]}
+
+
+def issue_session(db: sqlite3.Connection, user_id: str, response: Response) -> None:
+    token = secrets.token_urlsafe(32)
+    db.execute("INSERT INTO sessions VALUES(?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), user_id, int(time.time()) + SESSION_SECONDS))
+    same_site = os.getenv("SESSION_COOKIE_SAMESITE", "lax").lower()
+    secure = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_SECONDS, httponly=True, secure=secure, samesite=same_site, path="/")
+
+
+def require_user(request: Request) -> dict[str, str]:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(401, "Please log in to access your workspace")
+    with connect() as db:
+        row = db.execute("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?", (hashlib.sha256(token.encode()).hexdigest(), int(time.time()))).fetchone()
+    if not row:
+        raise HTTPException(401, "Your session has expired. Please log in again")
+    return user_public(row)
 
 
 app = FastAPI(title="Formflow API", version="1.0.0")
@@ -208,8 +281,53 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.post("/api/auth/signup")
+def signup(payload: AuthSignup, response: Response) -> dict[str, Any]:
+    email = payload.email.strip().lower()
+    name = payload.name.strip()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(422, "Enter a valid email address")
+    if not name:
+        raise HTTPException(422, "Enter your name")
+    salt = secrets.token_bytes(16)
+    user_id, created_at = uid(), now()
+    with connect() as db:
+        if db.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
+            raise HTTPException(409, "An account with this email already exists")
+        db.execute("INSERT INTO users VALUES(?,?,?,?,?,?)", (user_id, email, name, salt.hex(), hash_password(payload.password, salt), created_at))
+        issue_session(db, user_id, response)
+        user = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        return user_public(user)
+
+
+@app.post("/api/auth/login")
+def login(payload: AuthLogin, response: Response) -> dict[str, str]:
+    email = payload.email.strip().lower()
+    with connect() as db:
+        user = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        if not user or not hmac.compare_digest(hash_password(payload.password, bytes.fromhex(user["password_salt"])), user["password_hash"]):
+            raise HTTPException(401, "The email or password is incorrect")
+        issue_session(db, user["id"], response)
+        return user_public(user)
+
+
+@app.get("/api/auth/me")
+def current_user(creator: dict[str, str] = Depends(require_user)) -> dict[str, str]:
+    return creator
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response) -> dict[str, bool]:
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        with connect() as db:
+            db.execute("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"loggedOut": True}
+
+
 @app.post("/api/ai/generate")
-def generate_form_with_ai(payload: AiFormRequest) -> dict[str, Any]:
+def generate_form_with_ai(payload: AiFormRequest, _creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise HTTPException(503, "AI setup is not finished yet. Add GEMINI_API_KEY to the backend environment first.")
@@ -244,12 +362,16 @@ def generate_form_with_ai(payload: AiFormRequest) -> dict[str, Any]:
         f"Creator request: {payload.prompt.strip()}"
     )
     try:
+        model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+        thinking_level = "minimal" if "flash-lite" in model else "low"
         client = genai.Client(api_key=api_key)
         response = client.interactions.create(
-            model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
+            model=model,
             input=instruction,
+            generation_config={"thinking_level": thinking_level},
             response_format={"type": "text", "mime_type": "application/json", "schema": schema},
             store=False,
+            timeout=45,
         )
         generated = json.loads(response.output_text or "{}")
         raw_questions = generated.get("questions", [])
@@ -288,39 +410,39 @@ def generate_form_with_ai(payload: AiFormRequest) -> dict[str, Any]:
 
 
 @app.get("/api/forms")
-def list_forms() -> list[dict[str, Any]]:
+def list_forms(creator: dict[str, str] = Depends(require_user)) -> list[dict[str, Any]]:
     with connect() as db:
-        return [form_json(db, row) for row in db.execute("SELECT * FROM forms ORDER BY updated_at DESC")]
+        return [form_json(db, row) for row in db.execute("SELECT * FROM forms WHERE owner_id=? ORDER BY updated_at DESC", (creator["id"],))]
 
 
 @app.post("/api/forms")
-def create_form(payload: FormCreate) -> dict[str, Any]:
+def create_form(payload: FormCreate, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     form_id, timestamp = uid(), now()
     name = payload.name.strip() or "Untitled form"
     with connect() as db:
-        db.execute("INSERT INTO forms VALUES(?,?,?,?,?,?)", (form_id, name, None, "draft", timestamp, timestamp))
-        return form_json(db, find_form(db, form_id))
+        db.execute("INSERT INTO forms (id,owner_id,name,slug,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)", (form_id, creator["id"], name, None, "draft", timestamp, timestamp))
+        return form_json(db, find_form(db, form_id, creator["id"]))
 
 
 @app.get("/api/forms/{form_id}")
-def get_form(form_id: str) -> dict[str, Any]:
+def get_form(form_id: str, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
-        return form_json(db, find_form(db, form_id))
+        return form_json(db, find_form(db, form_id, creator["id"]))
 
 
 @app.patch("/api/forms/{form_id}")
-def update_form(form_id: str, payload: FormPatch) -> dict[str, Any]:
+def update_form(form_id: str, payload: FormPatch, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
-        row = find_form(db, form_id)
+        row = find_form(db, form_id, creator["id"])
         name = (payload.name or row["name"]).strip() or "Untitled form"
         db.execute("UPDATE forms SET name=?, updated_at=? WHERE id=?", (name, now(), form_id))
-        return form_json(db, find_form(db, form_id))
+        return form_json(db, find_form(db, form_id, creator["id"]))
 
 
 @app.put("/api/forms/{form_id}/questions")
-def replace_questions(form_id: str, payload: QuestionList) -> dict[str, Any]:
+def replace_questions(form_id: str, payload: QuestionList, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
-        find_form(db, form_id)
+        find_form(db, form_id, creator["id"])
         cleaned = []
         for item in payload.questions:
             kind = str(item.get("type", "short_text"))
@@ -336,44 +458,45 @@ def replace_questions(form_id: str, payload: QuestionList) -> dict[str, Any]:
         for record in cleaned:
             db.execute("INSERT INTO questions VALUES(?,?,?,?,?,?,?,?)", record)
         db.execute("UPDATE forms SET updated_at=? WHERE id=?", (now(), form_id))
-        return form_json(db, find_form(db, form_id))
+        return form_json(db, find_form(db, form_id, creator["id"]))
 
 
 @app.post("/api/forms/{form_id}/duplicate")
-def duplicate_form(form_id: str) -> dict[str, Any]:
+def duplicate_form(form_id: str, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
-        source = find_form(db, form_id)
+        source = find_form(db, form_id, creator["id"])
         new_id, timestamp = uid(), now()
-        db.execute("INSERT INTO forms VALUES(?,?,?,?,?,?)", (new_id, source["name"] + " copy", None, "draft", timestamp, timestamp))
+        db.execute("INSERT INTO forms (id,owner_id,name,slug,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)", (new_id, creator["id"], source["name"] + " copy", None, "draft", timestamp, timestamp))
         for question in db.execute("SELECT * FROM questions WHERE form_id=? ORDER BY position", (form_id,)):
             db.execute("INSERT INTO questions VALUES(?,?,?,?,?,?,?,?)", (uid(), new_id, question["position"], question["title"], question["type"], question["description"], question["required"], question["options"]))
-        return form_json(db, find_form(db, new_id))
+        return form_json(db, find_form(db, new_id, creator["id"]))
 
 
 @app.delete("/api/forms/{form_id}")
-def delete_form(form_id: str) -> dict[str, bool]:
+def delete_form(form_id: str, creator: dict[str, str] = Depends(require_user)) -> dict[str, bool]:
     with connect() as db:
-        find_form(db, form_id)
+        find_form(db, form_id, creator["id"])
         db.execute("DELETE FROM forms WHERE id=?", (form_id,))
     return {"deleted": True}
 
 
 @app.post("/api/forms/{form_id}/publish")
-def publish_form(form_id: str) -> dict[str, Any]:
+def publish_form(form_id: str, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
-        row = find_form(db, form_id)
+        row = find_form(db, form_id, creator["id"])
         if not db.execute("SELECT COUNT(*) FROM questions WHERE form_id=?", (form_id,)).fetchone()[0]:
             raise HTTPException(400, "Add at least one question before publishing")
         slug = row["slug"] or f"{slugify(row['name'])}-{form_id[:6]}"
         db.execute("UPDATE forms SET status='published', slug=?, updated_at=? WHERE id=?", (slug, now(), form_id))
-        return form_json(db, find_form(db, form_id))
+        return form_json(db, find_form(db, form_id, creator["id"]))
 
 
 @app.post("/api/forms/{form_id}/unpublish")
-def unpublish_form(form_id: str) -> dict[str, Any]:
+def unpublish_form(form_id: str, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
+        find_form(db, form_id, creator["id"])
         db.execute("UPDATE forms SET status='draft', updated_at=? WHERE id=?", (now(), form_id))
-        return form_json(db, find_form(db, form_id))
+        return form_json(db, find_form(db, form_id, creator["id"]))
 
 
 @app.get("/api/public/{slug}")
@@ -424,9 +547,9 @@ def submit_response(slug: str, payload: PublicSubmission) -> dict[str, Any]:
 
 
 @app.get("/api/forms/{form_id}/responses")
-def list_responses(form_id: str) -> list[dict[str, Any]]:
+def list_responses(form_id: str, creator: dict[str, str] = Depends(require_user)) -> list[dict[str, Any]]:
     with connect() as db:
-        find_form(db, form_id)
+        find_form(db, form_id, creator["id"])
         rows = db.execute("SELECT * FROM responses WHERE form_id=? ORDER BY submitted_at DESC", (form_id,)).fetchall()
         output = []
         for response in rows:
@@ -436,9 +559,9 @@ def list_responses(form_id: str) -> list[dict[str, Any]]:
 
 
 @app.get("/api/forms/{form_id}/stats")
-def form_stats(form_id: str) -> dict[str, Any]:
+def form_stats(form_id: str, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
-        form = find_form(db, form_id)
+        form = find_form(db, form_id, creator["id"])
         questions = db.execute("SELECT * FROM questions WHERE form_id=? ORDER BY position", (form_id,)).fetchall()
         total = db.execute("SELECT COUNT(*) FROM responses WHERE form_id=?", (form_id,)).fetchone()[0]
         stats = []
@@ -453,9 +576,9 @@ def form_stats(form_id: str) -> dict[str, Any]:
 
 
 @app.get("/api/responses/{response_id}")
-def get_response(response_id: str) -> dict[str, Any]:
+def get_response(response_id: str, creator: dict[str, str] = Depends(require_user)) -> dict[str, Any]:
     with connect() as db:
-        response = db.execute("SELECT * FROM responses WHERE id=?", (response_id,)).fetchone()
+        response = db.execute("SELECT r.* FROM responses r JOIN forms f ON f.id=r.form_id WHERE r.id=? AND f.owner_id=?", (response_id, creator["id"])).fetchone()
         if not response:
             raise HTTPException(404, "Response not found")
         answers = db.execute("SELECT question_id, question_title, question_position, value FROM answers WHERE response_id=? ORDER BY question_position", (response_id,)).fetchall()
