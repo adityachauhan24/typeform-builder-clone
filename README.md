@@ -18,6 +18,8 @@ On an empty database, the first backend startup creates this account and seeds t
 
 After logging in with the demo account, open either form to edit it or view its sample responses. The public links for published forms do not require login. Seeding runs only when the database has no forms; existing form data is left in place. The demo credentials are for evaluation only—do not put real or sensitive responses in a shared demo deployment.
 
+The hosted demo also includes **University student experience survey**, a published form created for this project and filled in by classmates. This is creator-submitted demo content, separate from the two forms seeded automatically on a fresh database, so it may not appear in a new local setup.
+
 ## Tech stack
 
 - **Frontend:** Next.js App Router, React, TypeScript
