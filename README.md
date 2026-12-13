@@ -2,23 +2,28 @@
 
 A Typeform-inspired form builder with creator accounts, ordered question editing, public one-question-at-a-time forms, and response summaries. Published forms can be filled without an account.
 
-## Demo account and sample data
+## 🚀 Try the hosted demo
 
-Use this demo creator to explore the app without signing up:
+**[Open the live app](https://typeform-builder-clone-adi3-8a41.vercel.app)**
 
-- **Email:** `demo@typeform.local`
-- **Password:** `TypeformDemo123!`
+> **Demo creator login**
+>
+> **Email:** `demo@typeform.local`
+>
+> **Password:** `TypeformDemo123!`
 
-On an empty database, the first backend startup creates this account and seeds two **published** forms with five sample responses:
+> **Published survey with real project responses:** **University student experience survey**. I published this form for the project and classmates filled it in. Log in with the demo account and open the survey’s Results to see those submissions. Its public link can also be filled without logging in.
+
+## Sample data on a fresh database
+
+On an empty database, the first backend startup creates the demo account and seeds two **published** forms with five sample responses:
 
 | Form | Question types | Sample responses |
 | --- | --- | ---: |
 | Customer feedback | Rating, multiple choice, long text, email | 3 |
 | Event registration | Short text, dropdown, number, yes/no | 2 |
 
-After logging in with the demo account, open either form to edit it or view its sample responses. The public links for published forms do not require login. Seeding runs only when the database has no forms; existing form data is left in place. The demo credentials are for evaluation only—do not put real or sensitive responses in a shared demo deployment.
-
-The hosted demo also includes **University student experience survey**, a published form created for this project and filled in by classmates. This is creator-submitted demo content, separate from the two forms seeded automatically on a fresh database, so it may not appear in a new local setup.
+Log in with the demo account to edit the seeded forms or view their sample responses. Seeding runs only when the database has no forms; existing form data is left in place. The hosted survey and classmates’ submissions are project demo data and are separate from the forms seeded on a fresh local database. The demo credentials are for evaluation only—do not put real or sensitive responses in a shared demo deployment.
 
 ## Tech stack
 

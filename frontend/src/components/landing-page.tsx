@@ -273,6 +273,31 @@ export function LandingPage() {
               <b>92</b>
               <small>High intent</small>
             </div>
+            <div className="growth-form-scene">
+              <div className="growth-lime-glow" />
+              <div className="growth-form-card">
+                <div className="growth-form-copy">
+                  <span>FitCo</span>
+                  <b>Share your email for a free virtual class</b>
+                  <small>robin@email.com</small>
+                  <i>Submit</i>
+                </div>
+                <div className="growth-form-person">
+                  <span />
+                  <i />
+                </div>
+              </div>
+              <div className="growth-signup-card">
+                <small>✦ &nbsp; matthew@fitco.com</small>
+                <b>Sign up for more classes!</b>
+                <i>Get membership</i>
+              </div>
+              <div className="growth-contact-card">
+                <b>♧</b>
+                <span>Contact added to</span>
+                <i>PROSPECT LIST</i>
+              </div>
+            </div>
             <span className="growth-star">✦</span>
           </div>
           <div className="growth-copy">
@@ -490,23 +515,22 @@ export function LandingPage() {
       <footer className="marketing-footer" id="resources">
         <div className="footer-column">
           <b>PRODUCT</b>
-          <Link href="/signup">Forms</Link>
           <Link href="/signup">Pricing</Link>
-          <Link href="#solutions">Enterprise</Link>
+          <Link href="#solutions">Enterprise <span className="footer-chevron">⌄</span></Link>
         </div>
         <div className="footer-column">
           <b>TEMPLATES</b>
-          <Link href="/signup">Popular templates</Link>
-          <Link href="/signup">Recent templates</Link>
-          <Link href="/signup">Popular categories</Link>
-          <Link href="/signup">Recent categories</Link>
+          <Link href="/signup">Popular templates <span className="footer-chevron">⌄</span></Link>
+          <Link href="/signup">Recent templates <span className="footer-chevron">⌄</span></Link>
+          <Link href="/signup">Popular categories <span className="footer-chevron">⌄</span></Link>
+          <Link href="/signup">Recent categories <span className="footer-chevron">⌄</span></Link>
         </div>
         <div className="footer-column">
           <b>INTEGRATIONS</b>
-          <Link href="#integrations">Popular integrations</Link>
-          <Link href="#integrations">More integration options</Link>
-          <Link href="#integrations">Popular app categories</Link>
-          <Link href="#integrations">More app categories</Link>
+          <Link href="#integrations">Popular integration apps <span className="footer-chevron">⌄</span></Link>
+          <Link href="#integrations">More integration apps <span className="footer-chevron">⌄</span></Link>
+          <Link href="#integrations">Popular app categories <span className="footer-chevron">⌄</span></Link>
+          <Link href="#integrations">More app categories <span className="footer-chevron">⌄</span></Link>
         </div>
         <div className="footer-column">
           <b>RESOURCES</b>
@@ -515,8 +539,13 @@ export function LandingPage() {
           <Link href="/login">Help center</Link>
           <Link href="/login">Community</Link>
           <Link href="#research-flow">Tutorials</Link>
-          <Link href="/login">FAQ</Link>
+          <Link href="/login">FAQs</Link>
+          <Link href="/login">Why Typeform? <span className="footer-chevron">⌄</span></Link>
+          <Link href="/login">Referral program</Link>
+          <Link href="/login">Partners <span className="footer-chevron">⌄</span></Link>
+          <Link href="/login">System status</Link>
           <Link href="/login">Developers / API</Link>
+          <Link href="/login">AI Info</Link>
         </div>
         <div className="footer-column">
           <b>GET TO KNOW US</b>
@@ -524,23 +553,30 @@ export function LandingPage() {
           <Link href="/signup">Careers</Link>
           <Link href="/signup">Contact sales</Link>
           <Link href="/signup">Legal</Link>
+          <Link href="/signup">Newsletter</Link>
           <div className="footer-socials">
+            <a href="#stories" aria-label="Facebook">
+              f
+            </a>
+            <a href="#stories" aria-label="X">
+              𝕏
+            </a>
             <a href="#stories" aria-label="Instagram">
               ◎
             </a>
-            <a href="#stories" aria-label="LinkedIn">
-              in
-            </a>
             <a href="#stories" aria-label="YouTube">
               ▶
+            </a>
+            <a href="#stories" aria-label="LinkedIn">
+              in
             </a>
           </div>
         </div>
         <div className="footer-bottom">
           <div>
-            <Link href="/login">Cookie choices</Link>
-            <Link href="/login">Privacy</Link>
-            <Link href="/login">Terms</Link>
+            <Link href="/login">Cookie settings</Link>
+            <Link href="/login">Check our cookies policy to delete cookies</Link>
+            <Link href="/login">Report abuse</Link>
           </div>
           <span>© Typeform</span>
         </div>
