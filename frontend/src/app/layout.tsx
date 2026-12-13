@@ -14,6 +14,7 @@ import "./landing-experience.css";
 import "./workspace-chrome.css";
 import "./workspace-ai.css";
 import "./workspace-sidebar.css";
+import "./dark-mode.css";
 
 export const metadata: Metadata = {
   title: "Typeform | Forms & automation",

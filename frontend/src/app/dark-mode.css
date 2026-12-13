@@ -1,0 +1,415 @@
+:root[data-theme="dark"] {
+  --ink: #eeebf2;
+  --muted: #aaa5b1;
+  --line: #3a3741;
+  --paper: #201e25;
+  --canvas: #19181e;
+  --lavender: #342d49;
+}
+
+[data-theme="dark"] .app-frame {
+  color-scheme: dark;
+  color: #eeebf2;
+  background: #17161c;
+}
+
+[data-theme="dark"] .app-frame .app-workspace-layout,
+[data-theme="dark"] .app-frame .app-main,
+[data-theme="dark"] .app-frame .dashboard-page,
+[data-theme="dark"] .app-frame .builder-page,
+[data-theme="dark"] .app-frame .builder-feature-page {
+  color: #eeebf2;
+  background: #19181e;
+}
+
+[data-theme="dark"] .app-frame .global-topbar,
+[data-theme="dark"] .app-frame .workspace-product-nav,
+[data-theme="dark"] .app-frame .builder-topbar,
+[data-theme="dark"] .app-frame .builder-tabs,
+[data-theme="dark"] .app-frame .builder-outline,
+[data-theme="dark"] .app-frame .builder-settings,
+[data-theme="dark"] .app-frame .canvas-toolbar {
+  color: #eeebf2;
+  background: #211f27;
+  border-color: #3a3741;
+}
+
+[data-theme="dark"] .app-frame .workspace-sidebar {
+  color: #eeebf2;
+  background: #1d1b22;
+  border-color: #37343e;
+}
+
+[data-theme="dark"] .app-frame .app-brand,
+[data-theme="dark"] .app-frame .top-workspace-switch,
+[data-theme="dark"] .app-frame .global-topbar-actions > button,
+[data-theme="dark"] .app-frame .workspace-product-nav .product-tab,
+[data-theme="dark"] .app-frame .workspace-title-area h1,
+[data-theme="dark"] .app-frame .builder-name-input,
+[data-theme="dark"] .app-frame .builder-tab,
+[data-theme="dark"] .app-frame .outline-head b,
+[data-theme="dark"] .app-frame .canvas-question-title textarea,
+[data-theme="dark"] .app-frame .settings-empty b,
+[data-theme="dark"] .app-frame .result-section-title h2,
+[data-theme="dark"] .app-frame .response-table-top h2 {
+  color: #f0edf4;
+}
+
+[data-theme="dark"] .app-frame .workspace-product-nav .product-tab:hover,
+[data-theme="dark"] .app-frame .workspace-product-nav .product-tab.active {
+  color: #f5f1fa;
+  background: #312d36;
+  border-bottom-color: #c3a9ff;
+}
+
+[data-theme="dark"] .app-frame .app-workspace-layout > .workspace-sidebar,
+[data-theme="dark"] .app-frame .sidebar.workspace-sidebar {
+  background: #1d1b22;
+}
+
+[data-theme="dark"] .app-frame .workspace-form-table,
+[data-theme="dark"] .app-frame .workspace-grid-card,
+[data-theme="dark"] .app-frame .forms-table,
+[data-theme="dark"] .app-frame .form-row,
+[data-theme="dark"] .app-frame .response-row,
+[data-theme="dark"] .app-frame .question-editor-card,
+[data-theme="dark"] .app-frame .workflow-map,
+[data-theme="dark"] .app-frame .workflow-question-node,
+[data-theme="dark"] .app-frame .result-stat-card,
+[data-theme="dark"] .app-frame .question-summary-card,
+[data-theme="dark"] .app-frame .response-table-section,
+[data-theme="dark"] .app-frame .response-detail,
+[data-theme="dark"] .app-frame .detail-answer,
+[data-theme="dark"] .app-frame .integration-card,
+[data-theme="dark"] .app-frame .share-link-card,
+[data-theme="dark"] .app-frame .share-options-grid article,
+[data-theme="dark"] .app-frame .builder-feature-note,
+[data-theme="dark"] .app-frame .settings-footer,
+[data-theme="dark"] .app-frame .modal-card,
+[data-theme="dark"] .app-frame .profile-menu,
+[data-theme="dark"] .app-frame .workspace-switch-menu,
+[data-theme="dark"] .app-frame .menu-popover {
+  color: #eeebf2;
+  background: #24222a;
+  border-color: #3c3944;
+}
+
+[data-theme="dark"] .app-frame .workspace-form-head,
+[data-theme="dark"] .app-frame .forms-table-head,
+[data-theme="dark"] .app-frame .canvas-toolbar,
+[data-theme="dark"] .app-frame .settings-tabs,
+[data-theme="dark"] .app-frame .settings-content,
+[data-theme="dark"] .app-frame .settings-section,
+[data-theme="dark"] .app-frame .response-table-head {
+  color: #bcb6c3;
+  background: #211f27;
+  border-color: #393641;
+}
+
+[data-theme="dark"] .app-frame .workspace-form-row,
+[data-theme="dark"] .app-frame .form-row,
+[data-theme="dark"] .app-frame .response-row,
+[data-theme="dark"] .app-frame .profile-menu-section,
+[data-theme="dark"] .app-frame .profile-menu-person,
+[data-theme="dark"] .app-frame .outline-end,
+[data-theme="dark"] .app-frame .settings-divider,
+[data-theme="dark"] .app-frame .response-table-head {
+  border-color: #393641;
+}
+
+[data-theme="dark"] .app-frame .workspace-form-row:hover,
+[data-theme="dark"] .app-frame .form-row:hover,
+[data-theme="dark"] .app-frame .response-row:hover,
+[data-theme="dark"] .app-frame .outline-question:hover,
+[data-theme="dark"] .app-frame .profile-menu-section > button:hover,
+[data-theme="dark"] .app-frame .profile-menu-link:hover {
+  color: #f1edf5;
+  background: #302d36;
+}
+
+[data-theme="dark"] .app-frame .workspace-search,
+[data-theme="dark"] .app-frame .workspace-search-toggle,
+[data-theme="dark"] .app-frame .workspace-date-sort,
+[data-theme="dark"] .app-frame .workspace-view-toggle,
+[data-theme="dark"] .app-frame .workspace-view-toggle button.active,
+[data-theme="dark"] .app-frame .workspace-new-form,
+[data-theme="dark"] .app-frame .sidebar-search,
+[data-theme="dark"] .app-frame .sidebar-workspaces-title > button,
+[data-theme="dark"] .app-frame .workspace-select,
+[data-theme="dark"] .app-frame .plan-card,
+[data-theme="dark"] .app-frame .search-box,
+[data-theme="dark"] .app-frame .filter-button,
+[data-theme="dark"] .app-frame .response-filter,
+[data-theme="dark"] .app-frame .text-field,
+[data-theme="dark"] .app-frame .settings-textarea,
+[data-theme="dark"] .app-frame .type-select-wrap select,
+[data-theme="dark"] .app-frame .outline-add,
+[data-theme="dark"] .app-frame .form-brand-pill,
+[data-theme="dark"] .app-frame .share-link-box,
+[data-theme="dark"] .app-frame .canvas-add-more,
+[data-theme="dark"] .app-frame .canvas-empty,
+[data-theme="dark"] .app-frame .settings-option,
+[data-theme="dark"] .app-frame .settings-option input,
+[data-theme="dark"] .app-frame .preview-toolbar,
+[data-theme="dark"] .app-frame .preview-form {
+  color: #eeebf2;
+  background-color: #2a2730;
+  border-color: #45414d;
+}
+
+[data-theme="dark"] .app-frame input,
+[data-theme="dark"] .app-frame textarea,
+[data-theme="dark"] .app-frame select {
+  color: #eeebf2;
+  caret-color: #c4aaff;
+}
+
+[data-theme="dark"] .app-frame input::placeholder,
+[data-theme="dark"] .app-frame textarea::placeholder {
+  color: #9e98a6;
+}
+
+[data-theme="dark"] .app-frame .workspace-form-copy > a,
+[data-theme="dark"] .app-frame .workspace-grid-title,
+[data-theme="dark"] .app-frame .form-row-name > a,
+[data-theme="dark"] .app-frame .response-number,
+[data-theme="dark"] .app-frame .response-person b,
+[data-theme="dark"] .app-frame .detail-answer p,
+[data-theme="dark"] .app-frame .modal-card h2,
+[data-theme="dark"] .app-frame .type-tile b,
+[data-theme="dark"] .app-frame .settings-label,
+[data-theme="dark"] .app-frame .outline-question-title,
+[data-theme="dark"] .app-frame .outline-question.selected .outline-question-title {
+  color: #eeebf2;
+}
+
+[data-theme="dark"] .app-frame .workspace-title-area,
+[data-theme="dark"] .app-frame .workspace-heading,
+[data-theme="dark"] .app-frame .results-header,
+[data-theme="dark"] .app-frame .results-tabs,
+[data-theme="dark"] .app-frame .result-section-title,
+[data-theme="dark"] .app-frame .response-table-top,
+[data-theme="dark"] .app-frame .detail-header,
+[data-theme="dark"] .app-frame .builder-workspace,
+[data-theme="dark"] .app-frame .builder-canvas,
+[data-theme="dark"] .app-frame .canvas-scroll,
+[data-theme="dark"] .app-frame .settings-empty,
+[data-theme="dark"] .app-frame .builder-feature-page {
+  color: #eeebf2;
+}
+
+[data-theme="dark"] .app-frame .canvas-scroll,
+[data-theme="dark"] .app-frame .builder-workspace,
+[data-theme="dark"] .app-frame .settings-content,
+[data-theme="dark"] .app-frame .results-page {
+  background-color: #19181e;
+}
+
+[data-theme="dark"] .app-frame .outline-question.selected,
+[data-theme="dark"] .app-frame .outline-label span,
+[data-theme="dark"] .app-frame .result-count,
+[data-theme="dark"] .app-frame .count-pill,
+[data-theme="dark"] .app-frame .tab-count,
+[data-theme="dark"] .app-frame .workspace-tag,
+[data-theme="dark"] .app-frame .workspace-view-toggle button.active {
+  background: #373044;
+  border-color: #514568;
+  color: #d8cbff;
+}
+
+[data-theme="dark"] .app-frame .editor-type-pill,
+[data-theme="dark"] .app-frame .summary-question-type,
+[data-theme="dark"] .app-frame .response-total-chip,
+[data-theme="dark"] .app-frame .summary-bar-track,
+[data-theme="dark"] .app-frame .text-answer-list > div,
+[data-theme="dark"] .app-frame .result-count {
+  color: #c3bdca;
+  background: #302d36;
+  border-color: #403c47;
+}
+
+[data-theme="dark"] .app-frame .canvas-bottom-hint,
+[data-theme="dark"] .app-frame .canvas-answer-preview,
+[data-theme="dark"] .app-frame .answer-placeholder,
+[data-theme="dark"] .app-frame .detail-answer p em {
+  color: #bdb6c5;
+}
+
+[data-theme="dark"] .app-frame .status-badge.draft {
+  color: #c3bdca;
+  background: #302d36;
+}
+
+[data-theme="dark"] .app-frame .profile-menu {
+  color: #eeebf2;
+}
+
+[data-theme="dark"] .app-frame .profile-menu-section > button,
+[data-theme="dark"] .app-frame .profile-menu-link {
+  color: #c1bbc8;
+  background: transparent;
+}
+
+[data-theme="dark"] .app-frame .profile-menu-logout {
+  color: #f08c89;
+  background: transparent;
+}
+
+[data-theme="dark"] .app-frame .theme-switch {
+  background: #5e5865;
+}
+
+[data-theme="dark"] .app-frame .theme-switch.is-on {
+  background: #7656e8;
+}
+
+[data-theme="dark"] .app-frame .settings-note,
+[data-theme="dark"] .app-frame .settings-empty p,
+[data-theme="dark"] .app-frame .results-header > div:first-child > p,
+[data-theme="dark"] .app-frame .response-person small,
+[data-theme="dark"] .app-frame .response-date,
+[data-theme="dark"] .app-frame .workspace-data,
+[data-theme="dark"] .app-frame .workspace-form-head,
+[data-theme="dark"] .app-frame .workspace-table-footer,
+[data-theme="dark"] .app-frame .builder-feature-heading p {
+  color: #aaa5b1;
+}
+
+[data-theme="dark"] .app-frame .plan-card {
+  background: linear-gradient(140deg, #292631, #25212f);
+}
+
+[data-theme="dark"] .app-frame .type-tile,
+[data-theme="dark"] .app-frame .share-link-box button,
+[data-theme="dark"] .app-frame .integration-card > button,
+[data-theme="dark"] .app-frame .share-options-grid button {
+  color: #e6e0ee;
+  background: #2a2730;
+  border-color: #45414d;
+}
+
+[data-theme="dark"] .app-frame .preview-overlay {
+  background: #121116d9;
+}
+
+[data-theme="dark"] .app-frame .preview-stage {
+  background: radial-gradient(ellipse at center, #2a2633, #19181e 70%);
+}
+
+[data-theme="dark"] .app-frame .theme-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.theme-switch {
+  width: 34px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 12px;
+  background: #d8d4dc;
+  transition: background 0.18s ease;
+}
+
+.theme-switch i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #18151c38;
+  transition: transform 0.18s ease;
+}
+
+.theme-switch.is-on {
+  background: #7656e8;
+}
+
+.theme-switch.is-on i {
+  transform: translateX(14px);
+}
+
+.appearance-section > .theme-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+[data-theme="dark"] .app-frame .typeform-ai-panel,
+[data-theme="dark"] .app-frame .typeform-ai-header,
+[data-theme="dark"] .app-frame .typeform-ai-composer,
+[data-theme="dark"] .app-frame .typeform-ai-menu,
+[data-theme="dark"] .app-frame .typeform-ai-result-actions button,
+[data-theme="dark"] .app-frame .ai-count {
+  color: #eeebf2;
+  background: #24222a;
+  border-color: #3d3945;
+}
+
+[data-theme="dark"] .app-frame .typeform-ai-title strong,
+[data-theme="dark"] .app-frame .typeform-ai-menu button,
+[data-theme="dark"] .app-frame .typeform-ai-result-check,
+[data-theme="dark"] .app-frame .typeform-ai-result-actions button {
+  color: #e8e3ed;
+}
+
+[data-theme="dark"] .app-frame .typeform-ai-bubble,
+[data-theme="dark"] .app-frame .typeform-ai-result,
+[data-theme="dark"] .app-frame .ai-privacy-note {
+  color: #d0c8d8;
+  background: #302a37;
+}
+
+[data-theme="dark"] .app-frame .typeform-ai-user-message {
+  color: #ddd8e2;
+  background: #302e35;
+}
+
+[data-theme="dark"] .app-frame .typeform-ai-menu button:hover,
+[data-theme="dark"] .app-frame .typeform-ai-tools > button:hover {
+  background: #3a3541;
+}
+
+[data-theme="dark"] .app-frame .button-secondary {
+  color: #e4dfea;
+  background: #2a2730;
+  border-color: #45414d;
+}
+
+[data-theme="dark"] .app-frame .button-quiet:hover,
+[data-theme="dark"] .app-frame .icon-button:hover {
+  color: #f2eef8;
+  background: #34313a;
+}
+
+[data-theme="dark"] .app-frame .workflow-map,
+[data-theme="dark"] .app-frame .workflow-question-node,
+[data-theme="dark"] .app-frame .share-options-grid article {
+  color: #eeebf2;
+  background: #24222a;
+  border-color: #3c3944;
+}
+
+[data-theme="dark"] .app-frame .workflow-start-node,
+[data-theme="dark"] .app-frame .workflow-end-node {
+  color: #eeebf2;
+  background: #2a2730;
+  border-color: #45414d;
+}
+
+[data-theme="dark"] .app-frame .workflow-start-node b,
+[data-theme="dark"] .app-frame .workflow-end-node b,
+[data-theme="dark"] .app-frame .integration-card h2,
+[data-theme="dark"] .app-frame .share-options-grid h2,
+[data-theme="dark"] .app-frame .builder-feature-heading h1 {
+  color: #f0edf4;
+}
+
+[data-theme="dark"] .app-frame .workspace-search input,
+[data-theme="dark"] .app-frame .sidebar-search input,
+[data-theme="dark"] .app-frame .response-filter input,
+[data-theme="dark"] .app-frame .search-box input {
+  color: #eeebf2;
+  background: transparent;
+}

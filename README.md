@@ -141,10 +141,15 @@ The Render health-check route is `/api/health`. A free instance can sleep when i
 
 The Next.js rewrite forwards `/api/*` requests to the backend. After deployment, make sure Render's `FRONTEND_ORIGIN` matches the public Vercel site origin. Turso is the persistent production database; local SQLite files and Render's temporary filesystem are not production storage.
 
+## Bonus features
+
+- **CSV export:** The Results page exports submitted responses, including the submission time and each question's answer.
+- **Dark mode:** Toggle it from the account menu. The preference is saved in the browser and restored on later visits.
+
 ## Assumptions and scope
 
 - The demo creator and sample forms are intended for evaluation. They are seeded only into an empty database.
 - Respondents can submit published forms without creator authentication; drafts are not publicly available.
 - Supported question types are short text, long text, multiple choice, dropdown, email, number, yes/no, and rating. Choice questions are single-select by default.
-- Advanced branching, integrations, payments, uploads, and team collaboration are placeholders.
+- Advanced branching, integrations, payments, file uploads, and team collaboration are placeholders.
 - This is a Typeform-inspired independent implementation, not Typeform source code or an official Typeform product.

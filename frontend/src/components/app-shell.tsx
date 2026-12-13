@@ -18,6 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [forms, setForms] = useState<Form[]>([]);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [notice, setNotice] = useState("");
   const active =
@@ -28,6 +29,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     (total, form) => total + form.responseCount,
     0,
   );
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("typeform-theme");
+    const enabled = savedTheme === "dark";
+    setDarkMode(enabled);
+    document.documentElement.dataset.theme = enabled ? "dark" : "light";
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -101,6 +109,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   function placeholder(label: string) {
     setNotice(`${label} is coming soon.`);
+  }
+
+  function toggleTheme() {
+    setDarkMode((enabled) => {
+      const next = !enabled;
+      window.localStorage.setItem("typeform-theme", next ? "dark" : "light");
+      document.documentElement.dataset.theme = next ? "dark" : "light";
+      return next;
+    });
   }
 
   // Render the workspace shell immediately during route transitions. The API
@@ -219,6 +236,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <b>ACCOUNT</b>
                 <button onClick={() => placeholder("Account settings")}>
                   Account settings
+                </button>
+              </div>
+              <div className="profile-menu-section appearance-section">
+                <b>APPEARANCE</b>
+                <button
+                  className="theme-toggle-row"
+                  role="switch"
+                  aria-checked={darkMode}
+                  onClick={toggleTheme}
+                >
+                  <span>Dark mode</span>
+                  <span
+                    className={`theme-switch${darkMode ? " is-on" : ""}`}
+                    aria-hidden="true"
+                  >
+                    <i />
+                  </span>
                 </button>
               </div>
               <div className="profile-menu-section">
